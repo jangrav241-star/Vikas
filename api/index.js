@@ -40,8 +40,12 @@ app.set('trust proxy', 1);
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
+if (!process.env.SESSION_SECRET) {
+  console.warn('SESSION_SECRET env var is not set — falling back to a placeholder. Set it in Vercel\'s Environment Variables for anything beyond a throwaway demo.');
+}
+
 app.use(session({
-  secret: process.env.SESSION_SECRET,
+  secret: process.env.SESSION_SECRET || 'insights-demo-fallback-secret-set-a-real-one-in-vercel-env-vars',
   resave: false,
   saveUninitialized: false,
   proxy: true,
@@ -85,8 +89,20 @@ module.exports = async (req, res) => {
   } catch (err) {
     console.error('DB init failed:', err.message);
     res.statusCode = 500;
-    res.end('Database not reachable — check DATABASE_URL/PG* env vars.');
+    res.end('Database not reachable — check DATABASE_URL/PG* env vars.\n\n' + err.message);
     return;
   }
-  return app(req, res);
+  // Express 4's own error handling only catches SYNCHRONOUS throws inside a route —
+  // an async route that rejects without its own try/catch would otherwise escape as an
+  // unhandled rejection and surface as Vercel's opaque "FUNCTION_INVOCATION_FAILED" page
+  // instead of a readable message. Catch everything here as the last line of defense.
+  try {
+    return await app(req, res);
+  } catch (err) {
+    console.error('Request handling failed:', err);
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.end('Unexpected server error: ' + err.message);
+    }
+  }
 };

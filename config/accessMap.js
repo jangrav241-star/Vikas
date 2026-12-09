@@ -93,12 +93,13 @@ const ROLES = {
   // Sanitized-data demo deployment only (DEMO_MODE=true — see fixtures/demo/,
   // config/dataSources.js, public/dashboard.demo.html). Only ever granted to the single
   // seeded demo login (see scripts/seedUsers.js) on a demo instance, never on the real
-  // production DB — scoped to the "revenue story" slice: Overview, Sales Pipeline, and
-  // the Goal/VP Board rollup. No Receipts/HR/Performance/Funds/businessReviews/messages/
-  // relationships — those tabs aren't part of the fabricated dataset yet.
+  // production DB. Covers Overview, Sales, Sales Pipeline, Goal/VP Board, HR, Receipts,
+  // Performance (Dept P&L), Funds/Treasury, and the Marketing (CRM) tab — all backed by
+  // the fictional dataset in fixtures/demo/. No businessReviews/messages/relationships/
+  // admin/projects/govtProjects/company — those aren't part of the fabricated story.
   demo: {
-    tabs: ['overview', 'goal', 'sales', 'portfolio'],
-    data: ['bookings', 'ewms', 'orgChart', 'marketing']
+    tabs: ['overview', 'goal', 'sales', 'portfolio', 'hr', 'receipt', 'performance', 'bank', 'marketing'],
+    data: ['bookings', 'ewms', 'hr', 'orgChart', 'deptCost', 'financialPosition', 'marketing']
   }
 };
 

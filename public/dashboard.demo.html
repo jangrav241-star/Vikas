@@ -4545,55 +4545,19 @@ let lastFundDevelopmentPlanRows = [];
 // exact raw labels (trimmed, as they appear in the sheet) to a canonical identity here.
 // type: 'delivery' joins to Receipts by that head; 'sales_vp' joins to that VP's Booking
 // (Achieved) from the Goal tab; 'unmapped'/'support' get cost shown with no revenue join.
+// DEMO DATA: fictional Dept Cost sheet rows — see fixtures/demo/deptCost.csv, which
+// uses these EXACT same strings (matching hr.csv's "Department" field too), so no
+// HR_LIVE_DEPT_OVERRIDES-style alias is needed below.
 const HR_COST_LABEL_MAP = {
-  'Tech Cefi - Gagandeep Singh': { canonical: 'Gagan', type: 'delivery' },
-  'Tech Defi - Karan Bhai': { canonical: 'Karan Bhai', type: 'delivery' },
-  'Blockchain - Karan Chopra': { canonical: 'Karan Chopra', type: 'delivery' },
-  // Was "Govt. & Wing Projects - Vivek Aggarwal" and "Hellium Wars -" (misspelled, with
-  // a trailing dash where the person's name was never filled in) — Accounts has since
-  // renamed both rows in the source sheet; these two keys must track that exact text or
-  // the row falls through to "Needs mapping" again (confirmed against the live sheet).
-  'Govt. Projects - Vivek Aggarwal': { canonical: 'Vivek', type: 'delivery' },
-  // Org change: Gaurav Sahni now heads the AI Tech Team (was purely a Sales VP, judged
-  // on absolute revenue vs. his own sales target — see the removed isGauravSalesRow
-  // grading). The Accounts cost sheet hasn't merged/relabeled these two rows yet (still
-  // "Sales - Gaurav Sahni" and "Tech AI - Nikhil Uppal" separately), but EWMS already
-  // shows both of them under one live Department ("Tech AI", Nikhil reporting to Gaurav
-  // — see HR_LIVE_DEPT_OVERRIDES below) — mapping both labels to the SAME canonical
-  // merges their cost into one P&L row automatically (buildCostPerfRows sums costInr
-  // per matching key), graded like every other delivery head on Receipts-based revenue
-  // vs. combined cost margin, same as Karan Bhai/Gagandeep. Nikhil is the team's
-  // 2nd/support owner now, not a separate canonical identity.
-  'Sales - Gaurav Sahni': { canonical: 'Gaurav Sahni', type: 'delivery' },
-  'Gaming & Metaverse - Swati Rana': { canonical: 'Swati', type: 'delivery' },
-  // Danesh Dinshaw Chothia (the previous head) has left the company — Aneesh Sharma
-  // (ATR1055, "Head of Product (Helium Wars)") is now the active head; every Helium Wars
-  // employee's HR TeamLead already points to him directly.
-  'Helium Wars': { canonical: 'Aneesh', type: 'delivery' },
-  'Marketing As A Service - Dev Junas': { canonical: 'Devender', type: 'delivery' },
-  'Tech AI - Nikhil Uppal': { canonical: 'Gaurav Sahni', type: 'delivery' },
-  'Technology & Digital Operations - Deepak Sharma': { canonical: 'Deepak', type: 'delivery' },
-  'Gurinder Singh - ASB': { canonical: 'Deepak', type: 'delivery' },
-  // Department Cost sheet (dept-cost) spells this row "ASB - Deepak Sharma" — same
-  // underlying department, different label text than the older hrcost sheet's
-  // "Gurinder Singh - ASB" (see the "asb - deepak sharma" entry in
-  // HR_LIVE_DEPT_OVERRIDES above, which already anticipated this same rename for the
-  // live HR-roster headcount join).
-  'ASB - Deepak Sharma': { canonical: 'Deepak', type: 'delivery' },
-  'Growth - Nishant Mitra': { canonical: 'Nishant', type: 'delivery' },
-  'InstaNode - Hardeep Singh': { canonical: 'Hardeep', type: 'delivery' },
-  // The Department Cost sheet has spelled this row both ways ("Dev Junas" and
-  // "Devender Junas") across recent edits — both keys kept mapped identically so
-  // whichever spelling is live still resolves correctly.
-  'Marketing - Dev Junas': { canonical: 'Devender', type: 'delivery' },
-  'Marketing - Devender Junas': { canonical: 'Devender', type: 'delivery' },
-  'Pre Sales - Ranier': { canonical: null, type: 'support', note: 'Supports the Sales team; no revenue of its own.' },
-  'HR - Govind Saini': { canonical: null, type: 'support' },
-  'Legal - Gaayan Sethi': { canonical: null, type: 'support' },
-  'Finance - Ashish Pareek': { canonical: null, type: 'support' },
-  'IT/DEVOPS - Jupinder Singh': { canonical: null, type: 'support' },
-  'Admin - Jagdeep Singh': { canonical: null, type: 'support' },
-  'Management': { canonical: 'Management', type: 'literal_sales_person' }
+  'Cloud Platforms': { canonical: 'Arjun Vale', type: 'delivery' },
+  'Data & Analytics': { canonical: 'Ines Moreau', type: 'delivery' },
+  'Fintech Solutions': { canonical: 'Tariq Hassan', type: 'delivery' },
+  'Digital Experience': { canonical: 'Grace Lindqvist', type: 'delivery' },
+  'Enterprise Integration': { canonical: 'Marco Duarte', type: 'delivery' },
+  'HR': { canonical: null, type: 'support' },
+  'Finance': { canonical: null, type: 'support' },
+  'IT & DevOps': { canonical: null, type: 'support' },
+  'Admin': { canonical: null, type: 'support' }
 };
 
 // FY26-27 Top-Line Goal — ₹130 Cr, VP-wise bifurcation
@@ -11897,23 +11861,9 @@ function renderMarketingTrend(leads, wrapId = 'mktTrendWrap', canvasId = 'chartM
 // verbatim (a department head can change, or the wording can drift) — these are the
 // mismatches confirmed against the live roster (most recently 2026-11-03); everything
 // else matches HR_COST_LABEL_MAP's own labels once whitespace is normalized.
-const HR_LIVE_DEPT_OVERRIDES = {
-  'govt. projects - vivek aggarwal': 'Vivek', // cost sheet: "Govt. & Wing Projects - Vivek Aggarwal"
-  // "helium wars" removed — the live roster's "Helium Wars" now matches HR_COST_LABEL_MAP's
-  // own "Helium Wars" key exactly (normalized), so no override is needed; keeping a stale
-  // one here (it used to point to 'Danesh', who has left) would silently orphan the live
-  // headcount under a canonical key the revenue mapping no longer uses — same bug class as
-  // "bfsi" below.
-  'asb - deepak sharma': 'Deepak', // cost sheet: "Gurinder Singh - ASB" — ASB's head has since changed
-  'bfsi': 'Gagan', // cost sheet: "Tech Cefi - Gagandeep Singh" — live roster now just calls this department "BFSI"
-  // Live roster's Department for the whole AI Tech Team (Gaurav Sahni + Nikhil Uppal +
-  // their reports) is just "Tech AI" — doesn't match either cost-sheet label ("Sales -
-  // Gaurav Sahni" / "Tech AI - Nikhil Uppal") even normalized, so without this override
-  // their live headcount would silently fall through to the unmapped byLabel bucket
-  // instead of joining Gaurav's combined canonical (confirmed against the live roster,
-  // 2026-11-30 — there was no entry for this label at all before).
-  'tech ai': 'Gaurav Sahni'
-};
+// DEMO DATA: hr.csv's "Department" field matches HR_COST_LABEL_MAP's keys exactly
+// (normalized or not), so no live-roster alias is needed for the fictional roster.
+const HR_LIVE_DEPT_OVERRIDES = {};
 function normalizeDeptLabel(label){
   return (label || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }

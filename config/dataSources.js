@@ -107,6 +107,8 @@ if (process.env.DEMO_MODE === 'true') {
   SOURCES.bookings = 'demo:bookings';
   SOURCES.ewms = 'demo:ewms';
   SOURCES.hr = 'demo:hr';
+  SOURCES.deptCost = 'demo:deptCost';
+  SOURCES.financialPosition = 'demo:financialPosition';
   LINKEDIN_SOURCES.length = 0;
 }
 

@@ -9,6 +9,16 @@
 // vars. This is what makes the Vercel deploy simple: no Neon/Postgres setup, no seed
 // script, nothing to connect — just four env vars (see .env.vercel.example).
 //
+// Also deliberately has NO express-session / server-side session store. A normal
+// session (session ID cookie -> server-memory lookup) breaks on Vercel specifically:
+// each serverless invocation can land on a different warm container, and MemoryStore
+// lives in exactly one of them — so a page that fires several concurrent /api/data/*
+// calls on load can have some succeed (lucky, same container that handled login) and
+// others 401 (routed elsewhere, no idea who you are). Confirmed in practice: Overview's
+// bookings fetch worked while its marketing/leads fetch 401'd, same page load, same
+// login. Fix: the ENTIRE session is the cookie itself (a signed JSON blob, see
+// signSession/verifySession below) — stateless, so any container can verify it alone.
+//
 // Why a separate entry file instead of server.js: Vercel's Node serverless functions
 // have no persistent process, so two more things server.js relies on don't translate:
 //   1. Socket.io (routes/chat.js) needs a real http.Server to attach to — not available
@@ -19,49 +29,102 @@
 //      sources already resolve from a local fixture file on every call (see
 //      sheetCache.js's readDemoFixture), so there's no real network round-trip to warm a
 //      cache against anyway.
-//   3. express-session's default MemoryStore doesn't survive across separate serverless
-//      invocations — expect occasional "logged out, please sign in again" on this
-//      deployment. Acceptable for a low-traffic demo link.
 //
-// This file only mounts what the demo role's 4 tabs (Overview/Goal/Sales/Sales
-// Pipeline) actually need: a minimal login + the data routes. routes/data.js's
-// requireAuth/requireDataAccess (middleware/auth.js) only ever reads req.session.user
-// and config/accessMap.js — neither touches a database — so it works unmodified here.
+// This file only mounts what the demo role's tabs (config/accessMap.js's "demo" role)
+// actually need: a minimal login + the data routes. routes/data.js's requireAuth/
+// requireDataAccess (middleware/auth.js) only ever reads req.session.user and
+// config/accessMap.js — neither touches a database — so it works unmodified here as
+// long as something populates req.session.user before it runs, which the cookie
+// middleware below does.
 // ============================================================================
 require('dotenv').config();
 const path = require('path');
+const crypto = require('crypto');
 const express = require('express');
-const session = require('express-session');
 
 const dataRoutes = require('../routes/data');
 const { getRolePermissions, getExtraAccess, isMessagingExcluded } = require('../config/accessMap');
 
 const app = express();
 const isProduction = process.env.NODE_ENV === 'production';
+const COOKIE_NAME = 'demo_session';
+const COOKIE_MAX_AGE_MS = 1000 * 60 * 60 * 12; // 12h, same as the real app's session cookie
+
+if (!process.env.SESSION_SECRET) {
+  console.warn('SESSION_SECRET env var is not set — falling back to a placeholder. Set it in Vercel\'s Environment Variables for anything beyond a throwaway demo.');
+}
+const SESSION_SECRET = process.env.SESSION_SECRET || 'insights-demo-fallback-secret-set-a-real-one-in-vercel-env-vars';
 
 // Vercel's edge sits in front of this function — same reasoning as server.js's own
-// `trust proxy`, needed for secure session cookies to actually get set.
+// `trust proxy`, needed for the `secure` cookie flag to actually get set correctly.
 app.set('trust proxy', 1);
 
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
-if (!process.env.SESSION_SECRET) {
-  console.warn('SESSION_SECRET env var is not set — falling back to a placeholder. Set it in Vercel\'s Environment Variables for anything beyond a throwaway demo.');
+// ---- Stateless "session" — the cookie IS the session, verified fresh on every request
+// by any container, no server-side store to go stale/miss. Only ever holds the one
+// small demo user object (id/email/name/role), never anything sensitive beyond that. ----
+function base64url(buf) { return buf.toString('base64url'); }
+
+function signSession(payload) {
+  const json = Buffer.from(JSON.stringify(payload));
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(json).digest();
+  return `${base64url(json)}.${base64url(sig)}`;
 }
 
-app.use(session({
-  secret: process.env.SESSION_SECRET || 'insights-demo-fallback-secret-set-a-real-one-in-vercel-env-vars',
-  resave: false,
-  saveUninitialized: false,
-  proxy: true,
-  cookie: {
-    maxAge: 1000 * 60 * 60 * 12,
-    secure: process.env.COOKIE_SECURE === 'false' ? false : isProduction,
-    httpOnly: true,
-    sameSite: 'lax'
-  }
-}));
+function verifySession(token) {
+  if (!token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [jsonB64, sigB64] = parts;
+  let json, sig;
+  try {
+    json = Buffer.from(jsonB64, 'base64url');
+    sig = Buffer.from(sigB64, 'base64url');
+  } catch { return null; }
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(json).digest();
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(sig, expected)) return null;
+  try { return JSON.parse(json.toString('utf8')); } catch { return null; }
+}
+
+function parseCookies(req) {
+  const header = req.headers.cookie;
+  const out = {};
+  if (!header) return out;
+  header.split(';').forEach(part => {
+    const idx = part.indexOf('=');
+    if (idx === -1) return;
+    out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+  });
+  return out;
+}
+
+function setSessionCookie(res, user) {
+  const token = signSession(user);
+  const secure = process.env.COOKIE_SECURE === 'false' ? false : isProduction;
+  const attrs = [
+    `${COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/', 'HttpOnly', 'SameSite=Lax',
+    `Max-Age=${Math.floor(COOKIE_MAX_AGE_MS / 1000)}`
+  ];
+  if (secure) attrs.push('Secure');
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+
+function clearSessionCookie(res) {
+  res.setHeader('Set-Cookie', `${COOKIE_NAME}=; Path=/; HttpOnly; Max-Age=0`);
+}
+
+// Populates req.session.user the same shape middleware/auth.js's requireAuth expects,
+// from the signed cookie alone — no DB/memory-store lookup, so it's correct on every
+// container every time.
+app.use((req, res, next) => {
+  const cookies = parseCookies(req);
+  const user = verifySession(cookies[COOKIE_NAME]);
+  req.session = { user: user || null };
+  next();
+});
 
 function escapeHtml(value) {
   return String(value || '')
@@ -118,18 +181,13 @@ app.post('/auth/login', (req, res) => {
     return res.status(401).send(loginPage('Invalid email or password.'));
   }
 
-  req.session.regenerate((err) => {
-    if (err) return res.status(500).send(loginPage('Could not create a session. Try again.'));
-    req.session.user = { id: 1, email: demoEmail, name: 'Demo Viewer', role: 'demo', is_active: true };
-    req.session.save((saveErr) => {
-      if (saveErr) return res.status(500).send(loginPage('Could not create a session. Try again.'));
-      res.redirect('/');
-    });
-  });
+  setSessionCookie(res, { id: 1, email: demoEmail, name: 'Demo Viewer', role: 'demo', is_active: true });
+  res.redirect('/');
 });
 
 app.post('/auth/logout', (req, res) => {
-  req.session.destroy(() => res.redirect('/auth/login'));
+  clearSessionCookie(res);
+  res.redirect('/auth/login');
 });
 
 app.get('/auth/me', (req, res) => {

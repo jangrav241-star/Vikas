@@ -1,0 +1,57 @@
+Project ID,Project Name,Client Name,Location,Status,Sales Category,Product Name,Sales Person,Booking,Receipt Amount,Quarter,FY,Project Owner
+DEMO-PRJ-0001,Data & Analytics Engagement — Northwind Retail,Northwind Retail,USA,Delivered,Fresh,Cloud Migration Suite,Priya Nair,50000,42500,Q1,2025-2026,Ines Moreau
+DEMO-PRJ-0002,Fintech Solutions Engagement — Blue Harbor Bank,Blue Harbor Bank,UK,Delivered,Crossell,Cloud Migration Suite,Rohan Mehta,32000,32000,Q1,2025-2026,Tariq Hassan
+DEMO-PRJ-0003,Digital Experience Engagement — Summit Logistics,Summit Logistics,UAE,Delivered,Upsell,Cloud Migration Suite,Ayesha Khan,33000,28050,Q1,2025-2026,Grace Lindqvist
+DEMO-PRJ-0004,Fintech Solutions Engagement — Northwind Retail,Blue Harbor Bank,USA,Delivered,Crossell,Data Analytics Platform,Owen Castillo,38000,38000,Q1,2025-2026,Tariq Hassan
+DEMO-PRJ-0005,Digital Experience Engagement — Blue Harbor Bank,Summit Logistics,UK,Delivered,Upsell,Data Analytics Platform,Liam Carter,38000,32300,Q1,2025-2026,Grace Lindqvist
+DEMO-PRJ-0006,Enterprise Integration Engagement — Summit Logistics,Cedarline Health,UAE,Delivered,Milestone,Data Analytics Platform,Sofia Rossi,310000,310000,Q1,2025-2026,Marco Duarte
+DEMO-PRJ-0007,Digital Experience Engagement — Northwind Retail,Summit Logistics,USA,Delivered,Upsell,Payments Gateway,Imran Siddiqui,42000,35700,Q1,2025-2026,Grace Lindqvist
+DEMO-PRJ-0008,Enterprise Integration Engagement — Blue Harbor Bank,Cedarline Health,UK,Delivered,Milestone,Payments Gateway,Noah Becker,340000,340000,Q1,2025-2026,Marco Duarte
+DEMO-PRJ-0009,Fintech Solutions Engagement — Blue Harbor Bank,Blue Harbor Bank,UK,Delivered,Crossell,Data Analytics Platform,Priya Nair,62000,52700,Q2,2025-2026,Tariq Hassan
+DEMO-PRJ-0010,Digital Experience Engagement — Summit Logistics,Summit Logistics,UAE,Delivered,Upsell,Data Analytics Platform,Rohan Mehta,56000,56000,Q2,2025-2026,Grace Lindqvist
+DEMO-PRJ-0011,Enterprise Integration Engagement — Cedarline Health,Cedarline Health,Singapore,Delivered,Milestone,Data Analytics Platform,Ayesha Khan,130000,110500,Q2,2025-2026,Marco Duarte
+DEMO-PRJ-0012,Digital Experience Engagement — Blue Harbor Bank,Summit Logistics,UK,Delivered,Upsell,Payments Gateway,Owen Castillo,15000,15000,Q2,2025-2026,Grace Lindqvist
+DEMO-PRJ-0013,Enterprise Integration Engagement — Summit Logistics,Cedarline Health,UAE,Delivered,Milestone,Payments Gateway,Liam Carter,160000,136000,Q2,2025-2026,Marco Duarte
+DEMO-PRJ-0014,Cloud Platforms Engagement — Cedarline Health,Vantage Energy,Singapore,Delivered,Fresh,Payments Gateway,Sofia Rossi,130000,130000,Q2,2025-2026,Arjun Vale
+DEMO-PRJ-0015,Enterprise Integration Engagement — Blue Harbor Bank,Cedarline Health,UK,Delivered,Milestone,Digital Experience Studio,Imran Siddiqui,190000,161500,Q2,2025-2026,Marco Duarte
+DEMO-PRJ-0016,Cloud Platforms Engagement — Summit Logistics,Vantage Energy,UAE,Delivered,Fresh,Digital Experience Studio,Noah Becker,150000,150000,Q2,2025-2026,Arjun Vale
+DEMO-PRJ-0017,Digital Experience Engagement — Summit Logistics,Summit Logistics,UAE,Delivered,Upsell,Payments Gateway,Priya Nair,33000,28050,Q3,2025-2026,Grace Lindqvist
+DEMO-PRJ-0018,Enterprise Integration Engagement — Cedarline Health,Cedarline Health,Singapore,Delivered,Milestone,Payments Gateway,Rohan Mehta,280000,280000,Q3,2025-2026,Marco Duarte
+DEMO-PRJ-0019,Cloud Platforms Engagement — Vantage Energy,Vantage Energy,Germany,Delivered,Fresh,Payments Gateway,Ayesha Khan,210000,178500,Q3,2025-2026,Arjun Vale
+DEMO-PRJ-0020,Enterprise Integration Engagement — Summit Logistics,Cedarline Health,UAE,Delivered,Milestone,Digital Experience Studio,Owen Castillo,310000,310000,Q3,2025-2026,Marco Duarte
+DEMO-PRJ-0021,Cloud Platforms Engagement — Cedarline Health,Vantage Energy,Singapore,Delivered,Fresh,Digital Experience Studio,Liam Carter,230000,195500,Q3,2025-2026,Arjun Vale
+DEMO-PRJ-0022,Data & Analytics Engagement — Vantage Energy,Marlowe Media,Germany,Delivered,Crossell,Digital Experience Studio,Sofia Rossi,26000,26000,Q3,2025-2026,Ines Moreau
+DEMO-PRJ-0023,Cloud Platforms Engagement — Summit Logistics,Vantage Energy,UAE,Delivered,Fresh,Integration Hub,Imran Siddiqui,50000,42500,Q3,2025-2026,Arjun Vale
+DEMO-PRJ-0024,Data & Analytics Engagement — Cedarline Health,Marlowe Media,Singapore,Delivered,Crossell,Integration Hub,Noah Becker,32000,32000,Q3,2025-2026,Ines Moreau
+DEMO-PRJ-0025,Enterprise Integration Engagement — Cedarline Health,Cedarline Health,Singapore,Delivered,Milestone,Digital Experience Studio,Priya Nair,130000,110500,Q4,2025-2026,Marco Duarte
+DEMO-PRJ-0026,Cloud Platforms Engagement — Vantage Energy,Vantage Energy,Germany,Delivered,Fresh,Digital Experience Studio,Rohan Mehta,110000,110000,Q4,2025-2026,Arjun Vale
+DEMO-PRJ-0027,Data & Analytics Engagement — Marlowe Media,Marlowe Media,Australia,Delivered,Crossell,Digital Experience Studio,Ayesha Khan,50000,42500,Q4,2025-2026,Ines Moreau
+DEMO-PRJ-0028,Cloud Platforms Engagement — Cedarline Health,Vantage Energy,Singapore,Delivered,Fresh,Integration Hub,Owen Castillo,130000,130000,Q4,2025-2026,Arjun Vale
+DEMO-PRJ-0029,Data & Analytics Engagement — Vantage Energy,Marlowe Media,Germany,Delivered,Crossell,Integration Hub,Liam Carter,56000,47600,Q4,2025-2026,Ines Moreau
+DEMO-PRJ-0030,Fintech Solutions Engagement — Marlowe Media,Coral Bay Insurance,Australia,Delivered,Upsell,Integration Hub,Sofia Rossi,51000,51000,Q4,2025-2026,Tariq Hassan
+DEMO-PRJ-0031,Data & Analytics Engagement — Cedarline Health,Marlowe Media,Singapore,Delivered,Crossell,Managed Cloud Ops,Imran Siddiqui,62000,52700,Q4,2025-2026,Ines Moreau
+DEMO-PRJ-0032,Fintech Solutions Engagement — Vantage Energy,Coral Bay Insurance,Germany,Delivered,Upsell,Managed Cloud Ops,Noah Becker,56000,56000,Q4,2025-2026,Tariq Hassan
+DEMO-PRJ-0033,Cloud Platforms Engagement — Vantage Energy,Vantage Energy,Germany,Delivered,Fresh,Integration Hub,Priya Nair,210000,178500,Q1,2026-2027,Arjun Vale
+DEMO-PRJ-0034,Data & Analytics Engagement — Marlowe Media,Marlowe Media,Australia,Delivered,Crossell,Integration Hub,Rohan Mehta,20000,20000,Q1,2026-2027,Ines Moreau
+DEMO-PRJ-0035,Fintech Solutions Engagement — Coral Bay Insurance,Coral Bay Insurance,Canada,Delivered,Upsell,Integration Hub,Ayesha Khan,24000,20400,Q1,2026-2027,Tariq Hassan
+DEMO-PRJ-0036,Data & Analytics Engagement — Vantage Energy,Marlowe Media,Germany,Delivered,Crossell,Managed Cloud Ops,Owen Castillo,26000,26000,Q1,2026-2027,Ines Moreau
+DEMO-PRJ-0037,Fintech Solutions Engagement — Marlowe Media,Coral Bay Insurance,Australia,Delivered,Upsell,Managed Cloud Ops,Liam Carter,29000,24650,Q1,2026-2027,Tariq Hassan
+DEMO-PRJ-0038,Digital Experience Engagement — Coral Bay Insurance,Falcon Robotics,Canada,Delivered,Milestone,Managed Cloud Ops,Sofia Rossi,250000,250000,Q1,2026-2027,Grace Lindqvist
+DEMO-PRJ-0039,Fintech Solutions Engagement — Vantage Energy,Coral Bay Insurance,Germany,Delivered,Upsell,Cloud Migration Suite,Imran Siddiqui,33000,28050,Q1,2026-2027,Tariq Hassan
+DEMO-PRJ-0040,Digital Experience Engagement — Marlowe Media,Falcon Robotics,Australia,Delivered,Milestone,Cloud Migration Suite,Noah Becker,280000,280000,Q1,2026-2027,Grace Lindqvist
+DEMO-PRJ-0041,Data & Analytics Engagement — Marlowe Media,Marlowe Media,Australia,Delivered,Crossell,Managed Cloud Ops,Priya Nair,50000,42500,Q2,2026-2027,Ines Moreau
+DEMO-PRJ-0042,Fintech Solutions Engagement — Coral Bay Insurance,Coral Bay Insurance,Canada,Delivered,Upsell,Managed Cloud Ops,Rohan Mehta,47000,47000,Q2,2026-2027,Tariq Hassan
+DEMO-PRJ-0043,Digital Experience Engagement — Falcon Robotics,Falcon Robotics,USA,Delivered,Milestone,Managed Cloud Ops,Ayesha Khan,370000,314500,Q2,2026-2027,Grace Lindqvist
+DEMO-PRJ-0044,Fintech Solutions Engagement — Marlowe Media,Coral Bay Insurance,Australia,Delivered,Upsell,Cloud Migration Suite,Owen Castillo,51000,51000,Q2,2026-2027,Tariq Hassan
+DEMO-PRJ-0045,Digital Experience Engagement — Coral Bay Insurance,Falcon Robotics,Canada,Delivered,Milestone,Cloud Migration Suite,Liam Carter,100000,85000,Q2,2026-2027,Grace Lindqvist
+DEMO-PRJ-0046,Enterprise Integration Engagement — Falcon Robotics,Granite Capital,USA,Delivered,Fresh,Cloud Migration Suite,Sofia Rossi,90000,90000,Q2,2026-2027,Marco Duarte
+DEMO-PRJ-0047,Digital Experience Engagement — Marlowe Media,Falcon Robotics,Australia,Delivered,Milestone,Data Analytics Platform,Imran Siddiqui,130000,110500,Q2,2026-2027,Grace Lindqvist
+DEMO-PRJ-0048,Enterprise Integration Engagement — Coral Bay Insurance,Granite Capital,Canada,Delivered,Fresh,Data Analytics Platform,Noah Becker,110000,110000,Q2,2026-2027,Marco Duarte
+DEMO-PRJ-0049,Fintech Solutions Engagement — Coral Bay Insurance,Coral Bay Insurance,Canada,In Progress,Upsell,Cloud Migration Suite,Priya Nair,24000,7200,Q3,2026-2027,Tariq Hassan
+DEMO-PRJ-0050,Digital Experience Engagement — Falcon Robotics,Falcon Robotics,USA,In Progress,Milestone,Cloud Migration Suite,Rohan Mehta,220000,88000,Q3,2026-2027,Grace Lindqvist
+DEMO-PRJ-0051,Enterprise Integration Engagement — Granite Capital,Granite Capital,UK,In Progress,Fresh,Cloud Migration Suite,Ayesha Khan,170000,85000,Q3,2026-2027,Marco Duarte
+DEMO-PRJ-0052,Digital Experience Engagement — Coral Bay Insurance,Falcon Robotics,Canada,In Progress,Milestone,Data Analytics Platform,Owen Castillo,250000,75000,Q3,2026-2027,Grace Lindqvist
+DEMO-PRJ-0053,Enterprise Integration Engagement — Falcon Robotics,Granite Capital,USA,In Progress,Fresh,Data Analytics Platform,Liam Carter,190000,76000,Q3,2026-2027,Marco Duarte
+DEMO-PRJ-0054,Cloud Platforms Engagement — Granite Capital,Everpeak Telecom,UK,In Progress,Crossell,Data Analytics Platform,Sofia Rossi,74000,37000,Q3,2026-2027,Arjun Vale
+DEMO-PRJ-0055,Enterprise Integration Engagement — Coral Bay Insurance,Granite Capital,Canada,In Progress,Fresh,Payments Gateway,Imran Siddiqui,210000,63000,Q3,2026-2027,Marco Duarte
+DEMO-PRJ-0056,Cloud Platforms Engagement — Falcon Robotics,Everpeak Telecom,USA,In Progress,Crossell,Payments Gateway,Noah Becker,20000,8000,Q3,2026-2027,Arjun Vale

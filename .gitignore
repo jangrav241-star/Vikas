@@ -1,0 +1,40 @@
+# dependencies
+node_modules/
+
+# secrets / local env
+.env
+.insights.env
+.env.local
+.env.*.local
+!.env.example
+!.env.docker.example
+!.insights.env.example
+
+# local deploy helper (contains registry credentials)
+dev.sh
+
+# logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# editor / tooling
+.qodo/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# local SQLite database
+data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+# runtime / coverage
+coverage/
+.nyc_output/
+tmp/
+temp/

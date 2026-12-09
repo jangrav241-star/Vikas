@@ -1,0 +1,3066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>antier · Insights</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ============ Design tokens — matches the CEO-approved "antier · Insights" mockup ============ */
+  :root{
+    --navy:#0f1b3d; --ink:#0b1120; --green:#16a34a; --red:#ef4444; --amber:#f59e0b;
+    --blue:#2563eb; --bg:#f4f6fb; --card:#ffffff; --muted:#6b7280; --border:#e7eaf1;
+    /* legacy names still referenced throughout the JS/markup, mapped onto the new palette */
+    --text: var(--ink);
+    --teal: var(--green);
+    --orange: var(--amber);
+    --green-pill-bg:#dcfce7; --green-pill-text:#166534;
+    --amber-pill-bg:#fef3c7; --amber-pill-text:#92400e;
+    --red-pill-bg:#fee2e2; --red-pill-text:#991b1b;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    min-height:100vh;
+  }
+  .app{ max-width:480px; margin:0 auto; min-height:100vh; background:var(--bg); position:relative; padding-bottom:86px; }
+
+  /* ---- Top bar / hero (was <header>) ---- */
+  header{
+    position:sticky; top:0; z-index:20; background:var(--navy); color:#fff;
+    padding:14px 16px 16px; border-radius:0 0 18px 18px;
+  }
+  .header-row{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:0; }
+  .wordmark{ font-weight:700; font-size:15px; letter-spacing:.3px; color:#fff; text-transform:none; }
+  .wordmark span{ color:#7dd3fc; font-weight:600; }
+  h1{ display:none; } /* legacy heading, superseded by the hero amount below */
+  .meta{ font-size:10.5px; color:#c7d2fe; opacity:.85; text-align:right; line-height:1.4; }
+  .refresh-btn{
+    background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2); color:#fff;
+    font-family:'Inter', sans-serif; font-size:11px; font-weight:600; padding:5px 10px; border-radius:14px;
+    cursor:pointer; margin-top:5px;
+  }
+  .refresh-btn:hover{ background:rgba(255,255,255,.2); }
+
+  .currency-bar{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  .fx-input{
+    display:flex; align-items:center; gap:5px; border:1px solid rgba(255,255,255,.25); border-radius:14px;
+    padding:5px 9px; font-family:'JetBrains Mono', monospace; font-size:11px; background:rgba(255,255,255,.08); color:#e5e9f2;
+  }
+  .fx-input input{ width:44px; border:none; font-family:'JetBrains Mono', monospace; font-size:11px; background:transparent; color:#fff; }
+  .fx-input input:focus{ outline:none; }
+  .tab-set{ display:flex; background:rgba(255,255,255,.12); border-radius:20px; padding:2px; }
+  .tab-set button{
+    border:none; background:transparent; color:#cbd5e1; font-family:'Inter', sans-serif; font-size:11.5px;
+    font-weight:600; padding:6px 13px; border-radius:18px; cursor:pointer; white-space:nowrap;
+  }
+  .tab-set button.active{ background:#fff; color:var(--navy); }
+
+  .hero{ margin-top:14px; }
+  .hero-label{ font-size:10.5px; letter-spacing:.5px; color:#a5b4fc; text-transform:uppercase; font-weight:600; }
+  .hero-amount{ font-size:28px; font-weight:800; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .chips{ display:flex; gap:7px; margin-top:10px; flex-wrap:wrap; }
+  .chip{ background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.15); border-radius:12px; padding:6px 9px; font-size:10.5px; flex:1; min-width:92px; color:#cbd5e1; }
+  .chip b{ display:block; font-size:12.5px; margin-top:1px; font-variant-numeric:tabular-nums; }
+  .chip.green b{ color:#4ade80; } .chip.blue b{ color:#93c5fd; } .chip.red b{ color:#fca5a5; }
+
+  /* ---- Filter row (Quarter / FY / Sales-person) — horizontally scrollable chip strip ---- */
+  .filter-bar{
+    display:flex; gap:16px; overflow-x:auto; -webkit-overflow-scrolling:touch;
+    padding:12px 14px; background:var(--card); border-bottom:1px solid var(--border);
+  }
+  .filter-bar::-webkit-scrollbar{ display:none; }
+  .filter-group{ display:flex; flex-direction:column; gap:5px; flex:none; }
+  .filter-group .filter-label{ font-size:9.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; font-weight:700; }
+  .filter-bar .tab-set{ background:#eef1f7; }
+  .filter-bar .tab-set button{ color:var(--muted); }
+  .filter-bar .tab-set button.active{ background:var(--navy); color:#fff; }
+  .li-select{
+    background:var(--card); border:1px solid var(--border); color:var(--ink); font-family:'Inter', sans-serif;
+    font-size:12px; padding:6px 9px; border-radius:10px; min-width:120px;
+  }
+
+  /* ---- Main content / tab panels ---- */
+  main{ padding:14px 14px 6px; }
+  .tab-panel{ display:none; }
+  .tab-panel.active{ display:block; animation:fade .2s ease; }
+  @keyframes fade{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);} }
+  .dashboard-tabs{ display:none; } /* superseded by the fixed bottom nav */
+
+  .section-title, .section-head{ margin:18px 2px 8px; }
+  .section-head{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+  .section-title{ font-size:14px; font-weight:700; color:var(--ink); }
+  .live-pill{
+    display:inline-flex; align-items:center; gap:4px; font-size:9px; font-weight:700; background:#dcfce7; color:#166534;
+    padding:2px 8px; border-radius:20px; margin-left:7px; text-transform:uppercase; letter-spacing:.3px;
+  }
+  .live-pill::before{ content:''; width:5px; height:5px; border-radius:50%; background:#166534; }
+  .section-note{ font-size:10.5px; color:var(--muted); display:flex; gap:12px; flex-wrap:wrap; }
+  .section-desc{ font-size:11px; color:var(--muted); margin-bottom:8px; line-height:1.5; padding:0 2px; }
+  .legend-dot{ display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:5px; }
+
+  /* ---- Card (was .section) ---- */
+  .section{
+    background:var(--card); border:1px solid var(--border); border-radius:16px; padding:14px;
+    margin-bottom:12px; box-shadow:0 1px 2px rgba(15,23,42,.04);
+  }
+
+  /* ---- KPI grid ---- */
+  .kpi-row{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+  .kpi{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px; border-left:4px solid var(--blue); position:relative; overflow:visible; }
+  .kpi::before{ display:none; }
+  .kpi-label{ font-size:9.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; font-weight:700; margin-bottom:4px; }
+  .kpi-value{ font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; color:var(--ink); }
+  .kpi-sub{ font-size:10px; color:var(--muted); margin-top:3px; line-height:1.4; }
+  .kpi[style*="--teal"]{ border-left-color:var(--green); }
+  .kpi[style*="--orange"]{ border-left-color:var(--amber); }
+  .kpi[style*="--red"]{ border-left-color:var(--red); }
+  .kpi[style*="--blue"]{ border-left-color:var(--blue); }
+
+  /* ---- Progress bar (Goal Progress) ---- */
+  .progress-wrap{ margin-top:2px; }
+  .progress-bar{ height:10px; background:#e5e9f2; border-radius:8px; overflow:hidden; }
+  .progress-fill{ height:100%; background:linear-gradient(90deg,#16a34a,#22c55e); border-radius:8px; }
+  .progress-labels{ display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:6px; }
+
+  /* ---- Charts ---- */
+  .chart-scroll{ max-height:none; overflow:visible; }
+  .chart-wrap{ position:relative; height:230px; }
+  .chart-wrap.tall{ height:300px; }
+
+  .section-export{ display:flex; justify-content:flex-end; margin-top:10px; padding-top:8px; border-top:1px solid #f1f3f8; }
+  .export-mini{
+    font-size:10.5px; padding:5px 11px; border:1px solid var(--border); border-radius:10px; background:#f7f9fc;
+    cursor:pointer; color:var(--muted); font-family:'Inter', sans-serif;
+  }
+  .export-mini:hover{ color:var(--blue); border-color:var(--blue); }
+
+  .placeholder-card{ border:1px dashed var(--border); border-radius:12px; padding:18px; text-align:center; color:var(--muted); font-size:12.5px; line-height:1.6; }
+  .placeholder-card b{ color:var(--amber); }
+
+  /* ---- Tables ---- */
+  table.data-table{ width:100%; border-collapse:collapse; font-size:11.5px; }
+  table.data-table th{ text-align:left; color:var(--muted); font-weight:600; padding:6px 4px; border-bottom:1px solid var(--border); font-size:10px; text-transform:uppercase; letter-spacing:.03em; }
+  table.data-table th:not(:first-child), table.data-table td:not(:first-child){ text-align:right; }
+  table.data-table td{ padding:7px 4px; border-bottom:1px solid #f1f3f8; }
+  table.data-table tr.total-row td{ font-weight:700; border-top:2px solid var(--border); border-bottom:none; }
+  table.data-table tr.owner-row td{ background:#f7f9fc; font-weight:600; }
+  /* Performance tables — full grid (horizontal + vertical lines) for easier row/column scanning */
+  table.data-table.grid-table{ border:1px solid var(--border); min-width:640px; }
+  table.data-table.grid-table th, table.data-table.grid-table td{ border-right:1px solid var(--border); }
+  table.data-table.grid-table th:last-child, table.data-table.grid-table td:last-child{ border-right:none; }
+  table.data-table.grid-table th{ background:#f7f9fc; border-bottom:1px solid var(--border); }
+  table.data-table.grid-table tbody tr:nth-child(even){ background:#fafbfd; }
+  table.data-table.grid-table td{ border-bottom:1px solid var(--border); }
+  table.data-table.grid-table tr.total-row td{ background:#eef2fb; border-top:2px solid var(--navy); }
+  .scroll-x{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+
+  .status-pill{ display:inline-block; font-size:9.5px; font-weight:700; padding:2px 8px; border-radius:20px; }
+  .status-fresh{ background:#dcfce7; color:#166534; }
+  .status-aging{ background:#fef3c7; color:#92400e; }
+  .status-stale{ background:#fee2e2; color:#991b1b; }
+  .status-unknown{ background:#eef0f3; color:var(--muted); }
+
+  /* ---- Bottom nav (was top .dashboard-tabs) ---- */
+  .bottom-nav{
+    position:fixed; bottom:0; left:0; right:0; max-width:480px; margin:0 auto; background:#fff;
+    border-top:1px solid var(--border); display:flex; overflow-x:auto; -webkit-overflow-scrolling:touch;
+    padding:10px 4px 12px; box-shadow:0 -2px 10px rgba(0,0,0,.05); z-index:30;
+  }
+  .bottom-nav::-webkit-scrollbar{ display:none; }
+  .dash-tab{
+    border:none; background:none; display:flex; flex-direction:column; align-items:center; gap:2px;
+    font-size:9.5px; color:var(--muted); font-weight:600; padding:6px 11px; cursor:pointer; flex:none;
+    font-family:'Inter', sans-serif; white-space:nowrap; border-radius:12px; position:relative;
+    transition:background .15s ease, color .15s ease;
+  }
+  .dash-tab .ic{ font-size:16px; line-height:1; transition:transform .15s ease; }
+  .dash-tab.active{
+    color:var(--navy); background:#e8edfb; font-weight:800;
+  }
+  .dash-tab.active .ic{ transform:scale(1.15); }
+  .dash-tab.active::before{
+    content:''; position:absolute; top:-4px; left:50%; transform:translateX(-50%);
+    width:18px; height:3px; border-radius:0 0 3px 3px; background:var(--blue);
+  }
+
+  /* ---- VP Leaderboard cards ---- */
+  .warn-banner{ background:#fff7ed; border:1px solid #fed7aa; border-left:4px solid var(--amber); border-radius:12px; padding:10px 12px; margin-bottom:12px; font-size:11px; color:#7c2d12; line-height:1.5; }
+  .warn-banner b{ display:block; font-size:11.5px; margin-bottom:3px; color:#9a3412; }
+  .lb-card{ background:var(--card); border:1px solid var(--border); border-radius:16px; padding:12px 13px; margin-bottom:10px; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+  .lb-head{ display:flex; align-items:center; gap:10px; cursor:pointer; }
+  .rank{ width:26px; height:26px; border-radius:9px; background:#eef2ff; color:var(--navy); font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; flex:none; }
+  .rank.r1{ background:#fef3c7; color:#92400e; } .rank.r2{ background:#e5e7eb; color:#374151; } .rank.r3{ background:#fde8d7; color:#9a3412; }
+  .lb-name{ font-size:13px; font-weight:700; line-height:1.2; }
+  .lb-line{ font-size:10px; color:var(--muted); margin-top:1px; }
+  .lb-pct{ margin-left:auto; text-align:right; font-size:16px; font-weight:800; }
+  .lb-pct small{ display:block; font-size:9px; font-weight:600; color:var(--muted); letter-spacing:.3px; }
+  .nums{ display:flex; gap:8px; margin-top:10px; }
+  .num{ flex:1; background:#f7f9fc; border:1px solid var(--border); border-radius:10px; padding:7px 9px; }
+  .num .nl{ font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+  .num .nv{ font-size:14px; font-weight:800; margin-top:2px; }
+  .num.rec{ border-left:3px solid var(--green); } .num.gro{ border-left:3px solid var(--blue); } .num.gro.empty .nv{ color:#cbd5e1; }
+  .mini-bar{ height:7px; background:#e9edf5; border-radius:6px; overflow:hidden; margin-top:10px; display:flex; }
+  .mini-bar .seg-r{ background:var(--green); height:100%; } .mini-bar .seg-g{ background:var(--blue); height:100%; }
+  .lb-foot{ display:flex; justify-content:space-between; font-size:10px; color:var(--muted); margin-top:5px; }
+  .lb-toggle{ display:flex; background:#e9edf5; border-radius:20px; padding:3px; margin-bottom:12px; }
+  .lb-toggle button{ flex:1; border:none; background:transparent; color:var(--muted); font-size:11px; font-weight:700; padding:7px 4px; border-radius:18px; cursor:pointer; }
+  .lb-toggle button.active{ background:#fff; color:var(--navy); box-shadow:0 1px 2px rgba(15,23,42,.08); }
+  .tagline{ display:inline-block; font-size:8.5px; font-weight:800; padding:1px 6px; border-radius:20px; letter-spacing:.4px; margin-left:5px; vertical-align:middle; }
+  .tagline.assumed{ background:#fef3c7; color:#92400e; }
+  .tagline.nomap{ background:#fee2e2; color:#991b1b; }
+
+  .confidential-footer{ text-align:center; padding:16px 14px 90px; font-size:10.5px; color:var(--muted); }
+
+  ::selection{ background:var(--blue); color:#fff; }
+
+  @media print{
+    .filter-bar, .refresh-btn, .currency-bar, .section-export, .bottom-nav{ display:none !important; }
+    .tab-panel{ display:block !important; }
+    .app{ max-width:none; padding-bottom:0; }
+  }
+
+  /* ---- Desktop / web: widen the frame and let grids use the extra space ---- */
+  @media (min-width:860px){
+    .app{ max-width:1180px; padding-bottom:70px; }
+    header{ padding:18px 28px 20px; border-radius:0 0 22px 22px; }
+    .header-row{ align-items:center; }
+    main{ padding:18px 28px 10px; display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:18px; align-content:start; }
+    main > .section-title, main > .section-head{ grid-column:1 / -1; margin:10px 2px 0; }
+    .kpi-row{ grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); }
+    .filter-bar{ padding:14px 28px; }
+    .bottom-nav{ max-width:none; left:0; right:0; justify-content:center; padding:9px 4px 14px; }
+    .dash-tab{ padding:6px 18px; }
+    .lb-card, .warn-banner{ grid-column:1 / -1; }
+  }
+  @media (min-width:860px) and (max-width:1300px){
+    main{ grid-template-columns:repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+  <div id="passwordGate" style="position:fixed; inset:0; background:var(--bg); z-index:9999; display:flex; align-items:center; justify-content:center;">
+    <form id="passwordGateForm" style="background:#fff; border:1px solid var(--border); border-radius:18px; padding:32px 28px; width:300px; box-shadow:0 4px 16px rgba(15,23,42,.08); text-align:center;">
+      <div style="font-weight:700; font-size:15px; margin-bottom:4px; color:var(--navy);">antier <span style="color:#2563eb">·</span> Insights</div>
+      <div style="font-family:'Inter', sans-serif; font-weight:600; font-size:14px; margin:14px 0 14px; color:var(--ink);">This dashboard is private</div>
+      <input type="password" id="passwordGateInput" placeholder="Enter password" autofocus
+        style="width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; font-family:'Inter', sans-serif; font-size:14px; margin-bottom:12px;">
+      <button type="submit" style="width:100%; padding:10px; border:none; border-radius:10px; background:var(--navy); color:#fff; font-family:'Inter', sans-serif; font-weight:600; font-size:14px; cursor:pointer;">Unlock</button>
+      <div id="passwordGateError" style="display:none; color:var(--red); font-size:12px; margin-top:10px;">Incorrect password — try again.</div>
+    </form>
+  </div>
+
+  <div id="realDashboardContent" style="display:none;">
+  <div class="app">
+
+  <header>
+    <div class="header-row">
+      <div class="wordmark">antier <span>·</span> Insights</div>
+      <div class="meta">
+        <div id="lastRefreshed">Loading…</div>
+      </div>
+    </div>
+    <div class="currency-bar">
+      <div class="fx-input">
+        <span>$1=₹</span>
+        <input id="fxRateInput" type="number" step="0.1" value="84.0" onchange="setExchangeRate(this.value)">
+      </div>
+      <div class="tab-set" id="currencyToggle">
+        <button data-val="USD" class="active" onclick="setCurrency('USD')">$ USD</button>
+        <button data-val="INR" onclick="setCurrency('INR')">₹ INR</button>
+      </div>
+      <button class="refresh-btn" onclick="loadAll()">↻ Refresh</button>
+      <button class="refresh-btn" onclick="exportSummary()">⬇ Summary</button>
+      <button class="refresh-btn" onclick="window.print()">Print</button>
+    </div>
+    <div class="hero">
+      <div class="hero-label">Total Liquidity</div>
+      <div class="hero-amount" id="heroLiquidity">—</div>
+    </div>
+  </header>
+
+  <div class="filter-bar">
+    <div class="filter-group">
+      <div class="filter-label">Quarter</div>
+      <div class="tab-set" id="quarterTabs"></div>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Financial Year (Apr–Mar)</div>
+      <div class="tab-set" id="fyTabs"></div>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Sales Person</div>
+      <div class="tab-set" id="salesPersonTabs">
+        <button data-val="All" onclick="setSalesPersonFilter('All')">All</button>
+        <button data-val="Active" class="active" onclick="setSalesPersonFilter('Active')">Active Only</button>
+      </div>
+    </div>
+  </div>
+
+  <main>
+
+    <!-- ============ SALES DASHBOARD ============ -->
+    <!-- ============ FY26-27 GOAL ============ -->
+    <div id="goalDashboardView">
+
+      <div class="kpi-row" style="margin-bottom:24px;">
+        <div class="kpi" style="--accent:var(--blue)">
+          <div class="kpi-label">FY26-27 Top-Line Goal</div>
+          <div class="kpi-value" id="kpiGoalTarget">—</div>
+          <div class="kpi-sub">Company-wide target set by leadership (₹140 Cr)</div>
+        </div>
+        <div class="kpi" style="--accent:var(--teal)">
+          <div class="kpi-label">Achieved So Far</div>
+          <div class="kpi-value" id="kpiGoalAchieved">—</div>
+          <div class="kpi-sub" id="kpiGoalAttainmentWrap"><span id="kpiGoalAttainment">—</span></div>
+        </div>
+        <div class="kpi" style="--accent:var(--orange); cursor:pointer;" onclick="goToSalesPipeline()">
+          <div class="kpi-label">Pipeline (Sales)</div>
+          <div class="kpi-value" id="kpiGoalPipeline">—</div>
+          <div class="kpi-sub" id="kpiGoalPipelineSub">Open opportunities, sales team only — click to view →</div>
+        </div>
+        <div class="kpi" style="--accent:var(--red); cursor:pointer;" onclick="goToDeliveryProjection()">
+          <div class="kpi-label">Delivery Receipt Projection</div>
+          <div class="kpi-value" id="kpiGoalDeliveryProjection">—</div>
+          <div class="kpi-sub">EWMS Pending only — projection for current quarter, all verticals — click to view →</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">VP Leader — Achieved vs Pipeline</span><span class="live-pill">Live</span></div>
+          <div class="section-note">
+            <span class="legend-dot" style="background:#1E824C"></span>Achieved
+            <span class="legend-dot" style="background:#C0392B; margin-left:14px;"></span>Pipeline
+          </div>
+        </div>
+        <div class="section-desc">Click any VP's bar to see their team-wise breakdown below. "Achieved" is Booking value for sales VPs and Receipts collected for delivery VPs. "Pipeline" is CRM open opportunities for sales VPs, and EWMS Pending (expected but not-yet-received payments) for delivery VPs — delivery doesn't have a CRM pipeline of its own. If a VP looks too low, check the "Not Yet Mapped to a VP" panel below the drilldown — their numbers may be sitting there instead.</div>
+        <div class="chart-scroll"><div class="chart-wrap" id="goalVpChartWrap"><canvas id="chartGoalVp"></canvas></div></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('vp_goal_rollup.csv', lastGoalVpRows)">⬇ Export CSV</button></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title" id="goalDrilldownTitle">Team Breakdown — select a VP above</span><span class="live-pill">Live</span></div>
+        </div>
+        <div class="section-desc">Individual contribution of each person reporting up to the selected VP.</div>
+        <div id="goalDrilldownTableWrap" class="chart-scroll"></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('vp_team_breakdown.csv', lastGoalDrilldownRows)">⬇ Export CSV</button></div>
+      </div>
+
+      <div class="section" id="goalUnmappedSection" style="display:none;">
+        <div class="section-head">
+          <div><span class="section-title">Not Yet Mapped to a VP</span><span class="live-pill">Live</span></div>
+        </div>
+        <div class="section-desc">These names have booking, receipt, or pipeline value this FY but don't resolve to any VP through the HR reporting chain — this is why a VP can show $0 Achieved despite their team having real numbers. Usually caused by a name spelled differently here than in the HR sheet, or a broken/blank Team Lead link somewhere in the chain. Fix the name or the chain in the source sheet and it will fold into the right VP above on next refresh.</div>
+        <div id="goalUnmappedTableWrap" class="chart-scroll"></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('unmapped_to_vp.csv', lastGoalUnmappedRows)">⬇ Export CSV</button></div>
+      </div>
+
+    </div>
+
+    <div id="salesDashboardView" style="display:none;">
+
+      <div class="kpi-row" id="kpiRow">
+        <div class="kpi" style="--accent:var(--orange)">
+          <div class="kpi-label">Total Bookings</div>
+          <div class="kpi-value" id="kpiBookings">—</div>
+          <div class="kpi-sub">All fresh &amp; upsell deals closed</div>
+        </div>
+        <div class="kpi" style="--accent:var(--teal)">
+          <div class="kpi-label">Pipeline (Proposal Shared)</div>
+          <div class="kpi-value" id="kpiPipeline">—</div>
+          <div class="kpi-sub"><span id="kpiPipelineCount">—</span> open opportunities</div>
+        </div>
+        <div class="kpi" style="--accent:var(--blue)">
+          <div class="kpi-label">Unique Clients (New)</div>
+          <div class="kpi-value" id="kpiUniqueClients">—</div>
+          <div class="kpi-sub">Distinct clients where Cx Category = "New"</div>
+        </div>
+        <div class="kpi" style="--accent:var(--orange)">
+          <div class="kpi-label">Kick-off % Ratio</div>
+          <div class="kpi-value" id="kpiKickoffPct">—</div>
+          <div class="kpi-sub">Fresh receipts collected vs Fresh booked, company-wide</div>
+        </div>
+      </div>
+
+      <div class="section" id="salesPipelineSection">
+        <div class="section-head">
+          <div><span class="section-title">Bookings vs Pipeline — by Sales Person</span><span class="live-pill">Live</span></div>
+          <div class="section-note">
+            <span class="legend-dot" style="background:#1E824C"></span>Booking (Achieved)
+            <span class="legend-dot" style="background:#C0392B; margin-left:14px;"></span>Pipeline (Projection)
+          </div>
+        </div>
+        <div class="section-desc">All active sales reps shown, including those with $0 booking or pipeline in the current filter.</div>
+        <div class="chart-scroll"><div class="chart-wrap" id="salesChartWrap"><canvas id="chartSales"></canvas></div></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('bookings_vs_pipeline.csv', lastSalesChartRows)">⬇ Export CSV</button></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">Sales Performance — Fresh / Crossell / Upsell</span><span class="live-pill">Live</span></div>
+        </div>
+        <div class="section-desc">Booking value by category per sales person, plus kick-off collection against Fresh bookings. Milestone payments are excluded (recurring, not new business).</div>
+        <div id="salesPerfTableWrap" class="chart-scroll"></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('sales_performance.csv', lastSalesPerfRows)">⬇ Export CSV</button></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">Kick-off Rate by Rep</span><span class="live-pill">Live</span></div>
+        </div>
+        <div class="section-desc">Share of Fresh booking value already collected as the kick-off payment. Dashed line = company-wide average.</div>
+        <div class="chart-scroll"><div class="chart-wrap" id="kickoffChartWrap"><canvas id="chartKickoff"></canvas></div></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('kickoff_rate.csv', lastKickoffRows)">⬇ Export CSV</button></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">Open Pipeline — Leads at "Proposal Shared"</span><span class="live-pill">Live</span></div>
+        </div>
+        <div class="section-desc">LeadSquared CRM · grouped by Lead Owner · Age = days since lead was created. Status: Fresh ≤90d, Aging 91–180d, Stale &gt;180d.</div>
+        <div class="kpi-row" id="pipelineKpiRow" style="margin-bottom:16px;"></div>
+        <div id="pipelineTableWrap" class="chart-scroll"></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('open_pipeline_leads.csv', lastPipelineRows)">⬇ Export CSV</button></div>
+      </div>
+
+    </div>
+
+    <!-- ============ RECEIPT DASHBOARD ============ -->
+    <div id="receiptDashboardView" style="display:none;">
+
+      <div class="kpi-row" style="margin-bottom:24px;">
+        <div class="kpi" style="--accent:var(--blue)">
+          <div class="kpi-label">Total Receipts</div>
+          <div class="kpi-value" id="kpiTotalReceiptsLocal">—</div>
+          <div class="kpi-sub">Payments actually collected, current filter</div>
+        </div>
+        <div class="kpi" style="--accent:var(--red)">
+          <div class="kpi-label">Total Projection</div>
+          <div class="kpi-value" id="kpiTotalProjectionLocal">—</div>
+          <div class="kpi-sub">EWMS Received + Pending, all verticals</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">Receipts by Delivery Head</span><span class="live-pill">Live</span></div>
+          <div class="section-note"><span class="legend-dot" style="background:var(--blue)"></span>Receipt collected</div>
+        </div>
+        <div class="section-desc">All delivery-head verticals shown, including those with $0 receipts in the current filter.</div>
+        <div class="chart-scroll"><div class="chart-wrap" id="receiptsChartWrap"><canvas id="chartReceipts"></canvas></div></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('receipts_by_delivery_head.csv', lastReceiptsChartRows)">⬇ Export CSV</button></div>
+      </div>
+
+      <div class="section" id="deliveryProjectionSection">
+        <div class="section-head">
+          <div><span class="section-title">Projection by Delivery Head — EWMS</span><span class="live-pill">Live</span></div>
+          <div class="section-note">
+            <span class="legend-dot" style="background:#1E824C"></span>Received
+            <span class="legend-dot" style="background:#C0392B; margin-left:14px;"></span>Pending
+            <span id="ewmsQuarterLabel" style="margin-left:14px;"></span>
+          </div>
+        </div>
+        <div id="ewmsErrorCard" class="placeholder-card" style="display:none;"></div>
+        <div class="chart-scroll"><div class="chart-wrap" id="ewmsChartWrap"><canvas id="chartEwms"></canvas></div></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('ewms_projection.csv', lastEwmsChartRows)">⬇ Export CSV</button></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">Receipts &amp; Projection Summary — by Delivery Head</span><span class="live-pill">Live</span></div>
+        </div>
+        <div class="section-desc">What's actually in hand (Receipts Collected) alongside what EWMS projects for the quarter (Received + Pending).</div>
+        <div id="summaryTableWrap" class="chart-scroll"></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('receipts_ewms_summary.csv', lastCombinedSummaryRows)">⬇ Export CSV</button></div>
+      </div>
+
+    </div>
+
+    <!-- ============ OUTBOUND LINKEDIN ============ -->
+    <div id="linkedinDashboardView" style="display:none;">
+
+      <div class="kpi-row" style="margin-bottom:24px;">
+        <div class="kpi" style="--accent:var(--blue)">
+          <div class="kpi-label">Total Reachouts</div>
+          <div class="kpi-value" id="kpiLiReachouts">—</div>
+          <div class="kpi-sub">All-time, across the team</div>
+        </div>
+        <div class="kpi" style="--accent:var(--teal)">
+          <div class="kpi-label">Replied</div>
+          <div class="kpi-value" id="kpiLiReplied">—</div>
+          <div class="kpi-sub"><span id="kpiLiReplyRate">—</span> reply rate</div>
+        </div>
+        <div class="kpi" style="--accent:var(--blue)">
+          <div class="kpi-label">Meetings Scheduled</div>
+          <div class="kpi-value" id="kpiLiMeetings">—</div>
+          <div class="kpi-sub"><span id="kpiLiMeetingsRate">—</span> of reachouts</div>
+        </div>
+        <div class="kpi" style="--accent:var(--teal)">
+          <div class="kpi-label">Lead Generated</div>
+          <div class="kpi-value" id="kpiLiLeadGen">—</div>
+          <div class="kpi-sub"><span id="kpiLiLeadGenRate">—</span> of reachouts</div>
+        </div>
+        <div class="kpi" style="--accent:var(--orange)">
+          <div class="kpi-label">Proposal Sent</div>
+          <div class="kpi-value" id="kpiLiProposal">—</div>
+          <div class="kpi-sub"><span id="kpiLiProposalRate">—</span> of reachouts</div>
+        </div>
+        <div class="kpi" style="--accent:var(--orange)">
+          <div class="kpi-label">Won</div>
+          <div class="kpi-value" id="kpiLiQualified">—</div>
+          <div class="kpi-sub"><span id="kpiLiQualifyRate">—</span> win rate</div>
+        </div>
+      </div>
+
+      <div class="section" style="padding-bottom:20px;">
+        <div class="section-head">
+          <div><span class="section-title">Filters</span></div>
+        </div>
+        <div style="display:flex; gap:20px; flex-wrap:wrap; align-items:flex-end;">
+          <div class="filter-group">
+            <div class="filter-label">User</div>
+            <select id="liUserFilter" class="li-select" onchange="setLiUser(this.value)"><option value="All">All Users</option></select>
+          </div>
+          <div class="filter-group">
+            <div class="filter-label">Month</div>
+            <select id="liMonthFilter" class="li-select" onchange="setLiMonth(this.value)"><option value="All">All Months</option></select>
+          </div>
+          <div class="filter-group">
+            <div class="filter-label">From Date</div>
+            <input type="date" id="liDateFrom" class="li-select" onchange="setLiDateFrom(this.value)">
+          </div>
+          <div class="filter-group">
+            <div class="filter-label">To Date</div>
+            <input type="date" id="liDateTo" class="li-select" onchange="setLiDateTo(this.value)">
+          </div>
+          <div class="filter-group">
+            <div class="filter-label">Lead Status</div>
+            <select id="liStatusFilter" class="li-select" onchange="setLiStatus(this.value)">
+              <option value="All">All</option>
+              <option value="reachout">Reachout</option>
+              <option value="connection established">Connection Established</option>
+              <option value="positive replies">Positive Replies</option>
+              <option value="meetings scheduled">Meetings Scheduled</option>
+              <option value="lead generated">Lead Generated</option>
+              <option value="proposal sent">Proposal Sent</option>
+              <option value="won">Won</option>
+              <option value="lost">Lost</option>
+            </select>
+          </div>
+          <button class="refresh-btn" onclick="resetLiFilters()">Reset Filters</button>
+        </div>
+        <div class="section-desc" style="margin-top:12px; margin-bottom:0;">Note: filtering to a single Lead Status shows only contacts currently at that exact stage (not cumulative) — the funnel below reflects whatever subset these filters select.</div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">Reachouts vs Won — by BDM</span><span class="live-pill">Live</span></div>
+          <div class="section-note">
+            <span class="legend-dot" style="background:var(--blue)"></span>Reachouts
+            <span class="legend-dot" style="background:#1E824C; margin-left:14px;"></span>Won
+          </div>
+        </div>
+        <div class="section-desc">Sourced from each BDM's daily LinkedIn outreach log, live from Google Sheets. "Won" here counts every contact whose current stage is Won — cumulative, since reaching Won implies they passed through every earlier stage too.</div>
+        <div class="chart-scroll"><div class="chart-wrap" id="liChartWrap"><canvas id="chartLinkedin"></canvas></div></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('linkedin_by_bdm.csv', lastLinkedinChartRows)">⬇ Export CSV</button></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">BDM Funnel Breakdown</span><span class="live-pill">Live</span></div>
+        </div>
+        <div class="section-desc">Reachout counts unique clients per BDM (deduped, not raw rows). Every other column counts contacts at their exact current stage only — not cumulative — since a lead can skip stages (e.g. going straight from Positive Replies to Lead Generated with no Meeting Scheduled ever logged).</div>
+        <div id="liTableWrap" class="chart-scroll"></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('linkedin_bdm_breakdown.csv', lastLinkedinTableRows)">⬇ Export CSV</button></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">Top Industries Targeted</span><span class="live-pill">Live</span></div>
+        </div>
+        <div class="section-desc">Top 12 industries by reachout volume across the whole team.</div>
+        <div class="chart-scroll"><div class="chart-wrap" id="liIndustryChartWrap"><canvas id="chartLinkedinIndustry"></canvas></div></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('linkedin_by_industry.csv', lastLinkedinIndustryRows)">⬇ Export CSV</button></div>
+      </div>
+
+    </div>
+
+    <!-- ============ BANK (TREASURY) ============ -->
+    <div id="bankDashboardView" style="display:none;">
+      <div id="treasuryPlaceholder" class="section" style="display:none;">
+        <div class="section-head">
+          <div><span class="section-title">Funds</span></div>
+        </div>
+        <div class="placeholder-card">
+          Couldn't find the "Financial Position" block in the department cost sheet — it may have moved or been renamed. Let me know if the source changed.
+        </div>
+      </div>
+
+      <div id="treasuryContent" style="display:none;">
+        <div class="section-desc" id="financialPositionAsOf" style="font-weight:600; color:var(--ink); margin-bottom:10px; padding:0;"></div>
+        <div class="kpi-row" style="margin-bottom:24px;">
+          <div class="kpi" style="--accent:var(--blue)">
+            <div class="kpi-label">Total Liquidity</div>
+            <div class="kpi-value" id="kpiTreasuryTotal">—</div>
+            <div class="kpi-sub" id="kpiTreasuryAsOf">Bank Fund + Investor Fund</div>
+          </div>
+          <div class="kpi" style="--accent:var(--teal)">
+            <div class="kpi-label">Bank Fund</div>
+            <div class="kpi-value" id="kpiTreasuryBank">—</div>
+            <div class="kpi-sub">Net of overdraft — see table below</div>
+          </div>
+          <div class="kpi" style="--accent:var(--orange)">
+            <div class="kpi-label">Investor Fund</div>
+            <div class="kpi-value" id="kpiTreasuryInvestments">—</div>
+            <div class="kpi-sub">Combined total — see table below</div>
+          </div>
+          <div class="kpi" style="--accent:var(--red)">
+            <div class="kpi-label">Overdraft Used</div>
+            <div class="kpi-value" id="kpiTreasuryOverdraft">—</div>
+            <div class="kpi-sub">Drawn against available credit</div>
+          </div>
+          <div class="kpi" style="--accent:var(--teal)">
+            <div class="kpi-label">Mutual Fund - Gratuity</div>
+            <div class="kpi-value" id="kpiTreasuryGratuity">—</div>
+            <div class="kpi-sub">Employee gratuity provision</div>
+          </div>
+          <div class="kpi" style="--accent:var(--orange)">
+            <div class="kpi-label">OD Available to Use</div>
+            <div class="kpi-value" id="kpiTreasuryOdAvailable">—</div>
+            <div class="kpi-sub">Unused overdraft headroom</div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <div><span class="section-title">Bank Fund</span><span class="live-pill">Live</span></div>
+          </div>
+          <div id="bankFundTableWrap" class="chart-scroll"></div>
+          <div class="section-export"><button class="export-mini" onclick="downloadCsv('bank_fund.csv', lastBankFundRows)">⬇ Export CSV</button></div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <div><span class="section-title">Investor Fund</span><span class="live-pill">Live</span></div>
+          </div>
+          <div class="section-desc">Investor Funds FDR + PMS Funds combined — same source sheet as Bank Fund above.</div>
+          <div id="investorFundTableWrap" class="chart-scroll"></div>
+          <div class="section-export"><button class="export-mini" onclick="downloadCsv('investor_fund.csv', lastInvestorFundRows)">⬇ Export CSV</button></div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <div><span class="section-title">Mutual Fund - Gratuity</span><span class="live-pill">Live</span></div>
+          </div>
+          <div class="section-desc">Employee gratuity provision — tracked separately from Investor Fund since it's a liability set-aside, not free investment capital.</div>
+          <div id="gratuityFundTableWrap" class="chart-scroll"></div>
+          <div class="section-export"><button class="export-mini" onclick="downloadCsv('mutual_fund_gratuity.csv', lastGratuityFundRows)">⬇ Export CSV</button></div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <div><span class="section-title">OD Available to Use</span><span class="live-pill">Live</span></div>
+          </div>
+          <div class="section-desc">Unused overdraft limit — credit headroom, not cash on hand.</div>
+          <div id="odAvailableFundTableWrap" class="chart-scroll"></div>
+          <div class="section-export"><button class="export-mini" onclick="downloadCsv('od_available_to_use.csv', lastOdAvailableFundRows)">⬇ Export CSV</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ HR ============ -->
+    <div id="hrDashboardView" style="display:none;">
+
+      <div class="kpi-row" style="margin-bottom:24px;">
+        <div class="kpi" style="--accent:var(--blue)">
+          <div class="kpi-label">Total Employees</div>
+          <div class="kpi-value" id="kpiHrTotal">—</div>
+          <div class="kpi-sub">Working + Benched + Resigned + PIP (excludes Inactive)</div>
+        </div>
+        <div class="kpi" style="--accent:var(--teal)">
+          <div class="kpi-label">Working</div>
+          <div class="kpi-value" id="kpiHrWorking">—</div>
+          <div class="kpi-sub"><span id="kpiHrWorkingPct">—</span> of total</div>
+        </div>
+        <div class="kpi" style="--accent:var(--amber)">
+          <div class="kpi-label">Bench</div>
+          <div class="kpi-value" id="kpiHrBenched">—</div>
+          <div class="kpi-sub">Currently on bench</div>
+        </div>
+        <div class="kpi" style="--accent:var(--red)">
+          <div class="kpi-label">Resign</div>
+          <div class="kpi-value" id="kpiHrResigned">—</div>
+          <div class="kpi-sub">Status = Resigned</div>
+        </div>
+        <div class="kpi" style="--accent:var(--orange)">
+          <div class="kpi-label">PIP</div>
+          <div class="kpi-value" id="kpiHrPip">—</div>
+          <div class="kpi-sub">Currently on a Performance Improvement Plan</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">Headcount by Department</span><span class="live-pill">Live</span></div>
+        </div>
+        <div class="section-desc">Working, Benched, Resigned, and PIP employees only (excludes Inactive), grouped by department, sorted by headcount.</div>
+        <div class="chart-scroll"><div class="chart-wrap" id="hrDeptChartWrap"><canvas id="chartHrDept"></canvas></div></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('headcount_by_department.csv', lastHrDeptRows)">⬇ Export CSV</button></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">Currently Benched</span><span class="live-pill">Live</span></div>
+        </div>
+        <div class="section-desc">Employees with status = Benched, sorted by most recent bench date.</div>
+        <div id="hrBenchedTableWrap" class="chart-scroll"></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('currently_benched.csv', lastHrBenchedRows)">⬇ Export CSV</button></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">Recent Resignations</span><span class="live-pill">Live</span></div>
+        </div>
+        <div class="section-desc">Employees with a Resign Start Date in the last 90 days, most recent first.</div>
+        <div id="hrResignedTableWrap" class="chart-scroll"></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('recent_resignations.csv', lastHrResignedRows)">⬇ Export CSV</button></div>
+      </div>
+
+    </div>
+
+    <!-- ============ INVESTMENTS — placeholder, access for Ashish (Finance) ============ -->
+    <div id="investmentsDashboardView" style="display:none;">
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">Investments</span></div>
+        </div>
+        <div class="placeholder-card">
+          Not connected yet — waiting on data from the CFO.
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ PERFORMANCE ============ -->
+    <div id="performanceDashboardView" style="display:none;">
+
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">Department P&amp;L — Cost vs Revenue</span><span class="live-pill">Live</span></div>
+          <div class="section-note">
+            <span class="legend-dot" style="background:#1E824C"></span>Revenue
+            <span class="legend-dot" style="background:#C0392B; margin-left:14px;"></span>Salary Cost
+          </div>
+        </div>
+        <div class="section-desc">
+          Salary cost by department against the revenue it generates — Receipts collected for delivery verticals, Booking value for Sales.
+          Cost / ₹1 Revenue is how much it costs to generate one rupee (lower is better); Revenue / Head is a rough productivity gauge.
+          Support functions (HR, Finance, Legal, IT, Admin) have no revenue line of their own, so their margin is left blank rather than shown as a loss.
+          Management's revenue is Booking recorded directly under the literal Sales Person "Management" (deals not attributed to an individual rep).
+          <span id="hrCostPerfMonthNote" style="display:block; margin-top:4px; font-style:italic;"></span>
+        </div>
+        <div class="chart-scroll"><div class="chart-wrap" id="hrCostPnlChartWrap"><canvas id="chartHrCostPnl"></canvas></div></div>
+        <div id="hrCostPerfTableWrap" class="chart-scroll scroll-x" style="margin-top:20px;"></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('department_pnl.csv', lastHrCostPerfRows)">⬇ Export CSV</button></div>
+      </div>
+
+      <div class="section" id="hrCostPerfPrevSection" style="display:none;">
+        <div class="section-head">
+          <div><span class="section-title">Department P&amp;L — Previous Quarter</span><span class="live-pill">Live</span></div>
+          <div class="section-note">
+            <span class="legend-dot" style="background:#1E824C"></span>Revenue
+            <span class="legend-dot" style="background:#C0392B; margin-left:14px;"></span>Salary Cost
+          </div>
+        </div>
+        <div class="section-desc">
+          Same calculation as above, one quarter earlier — for comparing quarter-over-quarter trend.
+          <span id="hrCostPerfMonthNotePrev" style="display:block; margin-top:4px; font-style:italic;"></span>
+        </div>
+        <div class="chart-scroll"><div class="chart-wrap" id="hrCostPnlChartWrapPrev"><canvas id="chartHrCostPnlPrev"></canvas></div></div>
+        <div id="hrCostPerfTableWrapPrev" class="chart-scroll scroll-x" style="margin-top:20px;"></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('department_pnl_previous_quarter.csv', lastHrCostPerfRowsPrev)">⬇ Export CSV</button></div>
+      </div>
+
+    </div>
+
+    <!-- ============ PORTFOLIO (Pipeline health) ============ -->
+    <div id="portfolioDashboardView" style="display:none;">
+      <div class="section">
+        <div class="section-head">
+          <div><span class="section-title">End-to-End Sales Pipeline</span><span class="live-pill">Live</span></div>
+        </div>
+        <div class="chart-scroll"><div class="chart-wrap" id="portfolioChartWrap"><canvas id="chartPortfolio"></canvas></div></div>
+        <div class="legend-row" style="display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; font-size:11px; color:var(--muted);">
+          <span><span class="legend-dot" style="background:#16a34a"></span>Fresh (≤90d)</span>
+          <span><span class="legend-dot" style="background:#f59e0b"></span>Aging (91–180d)</span>
+          <span><span class="legend-dot" style="background:#ef4444"></span>Stale (&gt;180d)</span>
+        </div>
+        <div class="section-desc" id="portfolioNote" style="margin-top:8px;"></div>
+      </div>
+      <div class="section-head"><span class="section-title">Clients by Owner</span></div>
+      <div class="section scroll-x">
+        <div id="portfolioTableWrap"></div>
+        <div class="section-export"><button class="export-mini" onclick="downloadCsv('customer_portfolio.csv', lastPortfolioRows)">⬇ Export CSV</button></div>
+      </div>
+    </div>
+
+    <!-- ============ VP LEADERBOARD ============ -->
+    <div id="vpboardDashboardView" style="display:none;">
+      <div class="warn-banner">
+        <b>Before treating this as decision-grade</b>
+        Per-VP quarterly goals aren't in the VP_Targets sheet yet, so "% of Goal" below reads as "Goal not set" until that's configured. If a VP's Achieved looks too low, check the "Not Yet Mapped to a VP" panel on the FY26-27 Goal tab — their numbers may be sitting there under a name that didn't resolve.
+      </div>
+      <div class="section-head"><span class="section-title">VP Leaderboard <span class="live-pill">Live</span></span></div>
+      <div class="lb-toggle">
+        <button data-sort="combined" class="active" onclick="setVpLeaderboardSort('combined', this)">Combined</button>
+        <button data-sort="achieved" onclick="setVpLeaderboardSort('achieved', this)">Achieved</button>
+        <button data-sort="pipeline" onclick="setVpLeaderboardSort('pipeline', this)">Pipeline</button>
+      </div>
+      <div id="vpLeaderboardList"></div>
+
+      <div class="section-head"><span class="section-title">Achieved vs Pipeline — by VP</span></div>
+      <div class="section">
+        <div class="chart-scroll"><div class="chart-wrap tall" id="vpLbChartWrap"><canvas id="chartVpLeaderboard"></canvas></div></div>
+        <div class="legend-row" style="display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; font-size:11px; color:var(--muted);">
+          <span><span class="legend-dot" style="background:#16a34a"></span>Achieved</span>
+          <span><span class="legend-dot" style="background:#2563eb"></span>Pipeline</span>
+        </div>
+      </div>
+
+      <div class="section-head"><span class="section-title">Goal vs Achieved <span class="tagline assumed" id="goalsSetTag" style="display:none;">GOALS SET</span></span></div>
+      <div class="section scroll-x">
+        <table class="data-table">
+          <thead><tr><th>VP</th><th>Goal</th><th>Achieved</th><th>Pipeline</th><th>Gap</th><th>%</th></tr></thead>
+          <tbody id="vpLbTableBody"></tbody>
+        </table>
+        <div class="section-desc" style="margin-top:8px;">Gap = Goal minus Achieved. Populate the VP_Targets sheet to replace "Goal not set" with real numbers.</div>
+      </div>
+    </div>
+
+  </main>
+
+  <div class="confidential-footer">Confidential - All Rights Reserved, Antier Solutions Private Limited 2026-2027</div>
+
+  <nav class="bottom-nav">
+    <button class="dash-tab active" data-dash="goal" onclick="switchDashboard('goal')"><span class="ic">🎯</span>Goal</button>
+    <button class="dash-tab" data-dash="sales" onclick="switchDashboard('sales')"><span class="ic">📊</span>Sales</button>
+    <button class="dash-tab" data-dash="receipt" onclick="switchDashboard('receipt')"><span class="ic">💰</span>Receipts</button>
+    <button class="dash-tab" data-dash="portfolio" onclick="switchDashboard('portfolio')"><span class="ic">🧾</span>Sales Pipeline</button>
+    <button class="dash-tab" data-dash="vpboard" onclick="switchDashboard('vpboard')"><span class="ic">🏆</span>VP Board</button>
+    <button class="dash-tab" data-dash="linkedin" onclick="switchDashboard('linkedin')"><span class="ic">🔗</span>Outreach</button>
+    <button class="dash-tab" data-dash="bank" onclick="switchDashboard('bank')"><span class="ic">🏦</span>Funds</button>
+    <button class="dash-tab" data-dash="investments" onclick="switchDashboard('investments')"><span class="ic">📈</span>Investments</button>
+    <button class="dash-tab" data-dash="hr" onclick="switchDashboard('hr')"><span class="ic">👥</span>HR</button>
+    <button class="dash-tab" data-dash="performance" onclick="switchDashboard('performance')"><span class="ic">📋</span>Performance</button>
+  </nav>
+
+  </div>
+  </div>
+
+<script>
+// ---------- Password gate (runs first, independent of everything below) ----------
+// Client-side only — deters casual access, not a real security boundary.
+// This must run before any risky code (e.g. Chart.js registration), so that
+// if an external CDN script fails to load in some environment, the gate
+// still works instead of silently breaking along with the rest of the page.
+const GATE_PASSWORD_HASH = "e94a59a6";
+const GATE_STORAGE_KEY = "antier_dashboard_unlocked_v1";
+
+function simpleHashHex(text){
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function unlockDashboard(){
+  document.getElementById('passwordGate').style.display = 'none';
+  document.getElementById('realDashboardContent').style.display = 'block';
+  loadAll();
+}
+
+document.getElementById('passwordGateForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const entered = document.getElementById('passwordGateInput').value;
+  const hash = simpleHashHex(entered);
+  if (hash === GATE_PASSWORD_HASH) {
+    try { localStorage.setItem(GATE_STORAGE_KEY, '1'); } catch (err) {}
+    unlockDashboard();
+  } else {
+    document.getElementById('passwordGateError').style.display = 'block';
+  }
+});
+
+const GATE_PRODUCTION_HOSTNAMES = ['antier-file-r13b.vercel.app', 'antier-file-r13b-vikas-9231s-projects.vercel.app'];
+const isProductionHost = GATE_PRODUCTION_HOSTNAMES.includes(window.location.hostname);
+
+let alreadyUnlockedOnLoad = false;
+try { alreadyUnlockedOnLoad = localStorage.getItem(GATE_STORAGE_KEY) === '1'; } catch (err) {}
+if (!isProductionHost || alreadyUnlockedOnLoad) setTimeout(unlockDashboard, 0);
+
+const BOOKINGS_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRm-yObrkAiOFp3L_MfVFJKlq6Gv86Mc-n94RfyzetrvkCYj0PY9yikw7NA7UNPPlbPfN4NmPNbSxvz/pub?gid=456245453&single=true&output=csv";
+const PIPELINE_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRm-yObrkAiOFp3L_MfVFJKlq6Gv86Mc-n94RfyzetrvkCYj0PY9yikw7NA7UNPPlbPfN4NmPNbSxvz/pub?gid=682382270&single=true&output=csv";
+const EWMS_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRm-yObrkAiOFp3L_MfVFJKlq6Gv86Mc-n94RfyzetrvkCYj0PY9yikw7NA7UNPPlbPfN4NmPNbSxvz/pub?gid=249659915&single=true&output=csv";
+
+// Outbound LinkedIn — one published CSV per BDM, each row = one prospect contacted
+const LINKEDIN_SOURCES = [
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vQvlCTBPQCYEivN6hNxNOqpmAk2XRno80uqQsXrnqIiXk44qRTHp3MDVC16w20MSlEMuasm2R2bTgID/pub?gid=43972979&single=true&output=csv",
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vSppV2iCjKM7ZSpClTtGMd1T_owb7cJ7JhPk-bHQES9S1veGVcYE-Kv0nGtgh7ojJ7KNGCqTBxGRvr0/pub?gid=441710399&single=true&output=csv",
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vS-5AbrxjFparn5OF97GFGR-hezeZssj8eL8-oVBXJCNdq-Q-XPCZXx2C3Kq6wcfBGHlwo2AYI3Utqi/pub?gid=1998393172&single=true&output=csv",
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vT6tfWISmH5vEhwZmzjW2d-M0zmjorfjdmxRu1KoOSf7PeAnsSD7DmwUshuzYgLx6qnekO4y2UBcHp4/pub?gid=1423236070&single=true&output=csv",
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vSrvormwe-c8KIjBqTelE71UCTpThfFsOWXoInXp5iynHlVme3kCpLp-W5pvlLD_OGmh1BzXNFEG0f3/pub?gid=526314845&single=true&output=csv",
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vQcSG13vTvbTQJP2nj3ejUTxMwMcj-Iei6mLu7qmExkfDkH-uL7pCBq6xTT-T-ahcsB6rfLAVyU4gts/pub?gid=1301002743&single=true&output=csv",
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vQv0c-L8t3pari3O4OZ6fTR7jfBWZWTl_y6uQ7jINYpSKOgxRTqUd_uSJtZ7XNJA4Sfzn_9pSaFRfv7/pub?gid=43972979&single=true&output=csv",
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vTSMhzXqjxbB1cpvVLzyldmOabKZJKiEA1TgfozABqQgHD7ol9ngUwjQR1rjDEjgTABxHwBGraO4wzB/pub?gid=1569258702&single=true&output=csv",
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vQUVTwyUOOnJyZ-jtYQIbMrC4fZ7z-zR7C6kC7WmCMPo8sHF646n6kDSnsKPqPS8mvJn0EkzoFzBD5L/pub?gid=43972979&single=true&output=csv"
+];
+let rawLinkedinRows = [];
+let liUserFilter = 'All', liMonthFilter = 'All', liDateFrom = '', liDateTo = '', liStatusFilter = 'All';
+
+// HR — employee data, synced via hr_sync.js from EWMS's employee-details API
+const HR_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRm-yObrkAiOFp3L_MfVFJKlq6Gv86Mc-n94RfyzetrvkCYj0PY9yikw7NA7UNPPlbPfN4NmPNbSxvz/pub?gid=52764210&single=true&output=csv";
+let rawHrRows = [];
+
+// HR — department-wise headcount & salary cost (manually maintained sheet, multi-table
+// layout: dept/salary block first, then a separate ASB turnover block, bank "Financial
+// Position" block, and marketing spend block on the same tab — we only parse the first).
+const HR_COST_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ0Fo90QrjB5a25SY-YgkaDcO7k81VrDIVNlv_DP7GxIQ2xUYWupniTuM3u5PnE1hpD1dbwV1lYzNIn/pub?gid=0&single=true&output=csv";
+let rawHrCostRows = []; // [{ label, months: [{label, count, salary}, ...] }]
+let lastHrCostPerfRows = [];
+let rawFinancialPosition = null; // { asOfDate, items: [{label, valueCr}], total }
+let lastTreasuryRows = [];
+let lastBankFundRows = [], lastInvestorFundRows = [];
+let lastGratuityFundRows = [], lastOdAvailableFundRows = [];
+// The cost sheet's department labels don't match canonical head names 1:1 — map the
+// exact raw labels (trimmed, as they appear in the sheet) to a canonical identity here.
+// type: 'delivery' joins to Receipts by that head; 'sales_vp' joins to that VP's Booking
+// (Achieved) from the Goal tab; 'unmapped'/'support' get cost shown with no revenue join.
+const HR_COST_LABEL_MAP = {
+  'Tech Cefi - Gagandeep Singh': { canonical: 'Gagan', type: 'delivery' },
+  'Tech Defi - Karan Bhai': { canonical: 'Karan Bhai', type: 'delivery' },
+  'Blockchain - Karan Chopra': { canonical: 'Karan Chopra', type: 'delivery' },
+  'Govt. & Wing Projects - Vivek Aggarwal': { canonical: 'Vivek', type: 'delivery' },
+  'Sales - Gaurav Sahni': { canonical: 'Gaurav Sahni', type: 'sales_vp' },
+  'Gaming & Metaverse - Swati Rana': { canonical: 'Swati', type: 'delivery' },
+  'Hellium Wars - Danesh': { canonical: 'Danesh', type: 'delivery' },
+  'Marketing As A Service - Dev Junas': { canonical: 'Devender', type: 'delivery' },
+  'Tech AI - Nikhil Uppal': { canonical: 'Nikhil', type: 'delivery' },
+  'Technology & Digital Operations - Deepak Sharma': { canonical: 'Deepak', type: 'delivery' },
+  'Gurinder Singh - ASB': { canonical: 'Deepak', type: 'delivery', note: 'Merged with Technology & Digital Operations — Deepak owns ASB per Bookings/Receipts, and his Receipts figure already covers both verticals combined, so their costs are summed together here too.' },
+  'Growth - Nishant Mitra': { canonical: 'Nishant', type: 'delivery' },
+  'InstaNode - Hardeep Singh': { canonical: 'Hardeep', type: 'delivery' },
+  'Marketing - Dev Junas': { canonical: null, type: 'support', note: 'General marketing overhead — no distinct revenue line in Bookings/Receipts (separate from "Marketing as a Service").' },
+  'Pre Sales - Ranier': { canonical: null, type: 'support', note: 'Supports the Sales team; no revenue of its own.' },
+  'HR - Govind Saini': { canonical: null, type: 'support' },
+  'Legal - Gaayan Sethi': { canonical: null, type: 'support' },
+  'Finance - Ashish Pareek': { canonical: null, type: 'support' },
+  'IT/DEVOPS - Jupinder Singh': { canonical: null, type: 'support' },
+  'Admin - Jagdeep Singh': { canonical: null, type: 'support' },
+  'Management': { canonical: 'Management', type: 'literal_sales_person', note: 'Bookings recorded under the literal Sales Person "Management" (not tied to any individual rep) — attributed here directly rather than through a VP chain.' }
+};
+
+// Friendlier display labels for merged rows, where the raw cost-sheet labels don't read
+// well concatenated (e.g. "Gurinder Singh - ASB" is Person-then-Dept, reversed from the
+// usual "Dept - Person" pattern the other rows use).
+const MERGED_ROW_LABEL_OVERRIDES = {
+  'delivery:Deepak': 'Deepak (ASB + Technology & Digital Operations)'
+};
+
+// FY26-27 Top-Line Goal — ₹140 Cr, VP-wise bifurcation
+const TOP_LINE_GOAL_INR = 1400000000; // ₹140 Cr
+const VP_TARGETS_CSV = ""; // set once the VP_Targets sheet tab is published — see goalTargetsMissingCard
+let rawVpTargetRows = [];
+let selectedGoalVp = null;
+let lastGoalVpRows = [], lastGoalDrilldownRows = [];
+let lastVpAchievedByName = {}; // VP name -> achieved (Booking for sales VPs, Receipts for delivery VPs) — for joining cost-sheet rows to revenue
+
+// Revenue matched to the SAME period the cost sheet covers (its most recent quarter),
+// independent of whatever Quarter/FY the person has toggled in the top filter bar —
+// otherwise Cost (a fixed historical quarter) could get compared against Revenue for
+// a completely different, currently-selected period.
+let lastCostPeriodReceiptByOwner = {};
+let lastCostPeriodVpAchieved = {};
+let lastCostPeriodLiteralSalesPerson = {};
+let lastCostPeriodLabel = '';
+let lastCostPeriodQuarter = '', lastCostPeriodFy = '';
+let lastCostPeriodReceiptByOwnerPrev = {};
+let lastCostPeriodVpAchievedPrev = {};
+let lastCostPeriodLiteralSalesPersonPrev = {};
+let lastCostPeriodLabelPrev = '';
+let lastCostPeriodQuarterPrev = '', lastCostPeriodFyPrev = '';
+let lastHrCostPerfRowsPrev = [];
+
+// Maps a cost-sheet month label (e.g. "Apr-26") to the Quarter token + FY string used
+// elsewhere in this app (Apr-Jun = Q1, Jul-Sep = Q2, Oct-Dec = Q3, Jan-Mar = Q4 of the
+// FY that started the previous April).
+const MONTH_TO_FY_QUARTER = { jan:'Q4', feb:'Q4', mar:'Q4', apr:'Q1', may:'Q1', jun:'Q1', jul:'Q2', aug:'Q2', sep:'Q2', oct:'Q3', nov:'Q3', dec:'Q3' };
+function monthLabelToQuarterFy(label){
+  const parts = (label || '').split('-');
+  if (parts.length !== 2) return null;
+  const monKey = parts[0].trim().toLowerCase();
+  const quarter = MONTH_TO_FY_QUARTER[monKey];
+  if (!quarter) return null;
+  let fyStartYear = 2000 + parseInt(parts[1], 10);
+  if (['jan','feb','mar'].includes(monKey)) fyStartYear -= 1;
+  return { quarter, fy: `${fyStartYear}-${fyStartYear + 1}` };
+}
+function prevQuarterFy(quarter, fy){
+  const order = ['Q1','Q2','Q3','Q4'];
+  const idx = order.indexOf(quarter);
+  const [startYear] = fy.split('-').map(Number);
+  if (idx <= 0) return { quarter: 'Q4', fy: `${startYear - 1}-${startYear}` };
+  return { quarter: order[idx - 1], fy };
+}
+// Sums a cost-sheet department's months that fall within one specific quarter+FY —
+// needed once the sheet spans more than one quarter, so "this quarter" and "last
+// quarter" each only pull their own months rather than everything blending together.
+function sumCostForQuarter(monthsArr, quarter, fy){
+  const matching = monthsArr.filter(m => {
+    const q = monthLabelToQuarterFy(m.label);
+    return q && q.quarter === quarter && q.fy === fy;
+  });
+  const totalSalary = matching.reduce((s, m) => s + m.salary, 0);
+  const withHeadcount = matching.filter(m => m.count > 0);
+  const headcount = withHeadcount.length ? withHeadcount[withHeadcount.length - 1].count : 0;
+  return { totalSalary, headcount, monthsFound: matching.length };
+}
+let lastHrDeptRows = [], lastHrBenchedRows = [], lastHrResignedRows = [];
+let lastLinkedinChartRows = [], lastLinkedinTableRows = [], lastLinkedinIndustryRows = [];
+
+let chartSales, chartReceipts, chartEwms, chartKickoff, chartLinkedin, chartLinkedinIndustry, chartHrDept, chartGoalVp;
+let rawBookingRows = [], rawPipelineRows = [], rawEwmsRows = [];
+
+// Defaults: current quarter/FY (today falls in Q2 FY2026-2027) and Active sales reps only.
+let selectedQuarter = 'Q2', selectedFY = '2026-2027';
+let salesPersonFilter = 'Active'; // 'All' | 'Active'
+const ACTIVE_SALES_PERSONS = ['Arun', 'Gurmukh', 'Sunil', 'Gaurav', 'Bhaskar', 'Jasvinder', 'Daljinder', 'Rajeev', 'Nitin Sokhey', 'Management'];
+const ACTIVE_SALES_PERSONS_LC = ACTIVE_SALES_PERSONS.map(n => n.toLowerCase());
+let currentCurrency = 'USD';
+let exchangeRate = 84.0;
+let lastFilteredBookingRows = [];
+let lastTotalReceipt = 0, lastTotalProjection = 0;
+let lastReceiptByOwner = {}, lastEwmsByHead = {};
+
+// Export caches — populated by each render function, read by the per-section export buttons
+let lastSalesChartRows = [], lastKickoffRows = [], lastSalesPerfRows = [];
+let lastFreshBookingBySales = {}, lastKickoffReceiptBySales = {};
+let lastReceiptsChartRows = [], lastEwmsChartRows = [], lastCombinedSummaryRows = [], lastPipelineRows = [];
+
+// Some people appear under a short name in Bookings/EWMS ("Gagan") and a full
+// name elsewhere ("Gagandeep Singh") — these are the same person. Canonicalize
+// to the short form so they merge into one bar instead of appearing twice.
+const DELIVERY_HEAD_ALIASES = {
+  'gagandeep singh': 'Gagan',
+  'nishant mitra': 'Nishant',
+  'devender junas': 'Devender',
+  'deepak singh sharma': 'Deepak',
+  'nikhil uppal': 'Nikhil',
+  'danesh dinshaw chothia': 'Danesh',
+  'vivek aggarwal': 'Vivek'
+};
+function canonicalDeliveryHead(name){
+  const key = (name || '').trim().toLowerCase();
+  if (!key) return '';
+  return DELIVERY_HEAD_ALIASES[key] || (name || '').trim();
+}
+
+// Full department roster — fixed universe used for Receipts/EWMS charts so
+// every vertical shows even at $0.
+const DELIVERY_HEAD_DEPARTMENTS = {
+  'Karan Bhai': ['DeFI'],
+  'Gagan': ['CeFI'],
+  'Karan Chopra': ['Blockchain'],
+  'Swati': ['PlaySphere – Gaming & Metaverse, UI/UX'],
+  'Danesh': ['Helium Wars'],
+  'Deepak': ['ASB', 'Technology & Digital Operations'],
+  'Nikhil': ['AI'],
+  'Hardeep': ['Instanodes'],
+  'Devender': ['Marketing as a Service'],
+  'Nishant': ['Growth'],
+  'Vivek': ['Govt. & Wing (EduBlock Pro)']
+};
+const CANONICAL_DELIVERY_HEADS = Object.keys(DELIVERY_HEAD_DEPARTMENTS);
+function deliveryHeadTickLabel(name){
+  const depts = DELIVERY_HEAD_DEPARTMENTS[name];
+  return depts ? [name, `(${depts.join(', ')})`] : [name];
+}
+function departmentStringFor(name){
+  return (DELIVERY_HEAD_DEPARTMENTS[name] || []).join(', ');
+}
+
+Chart.register(ChartDataLabels);
+Chart.defaults.set('plugins.datalabels', { display: false });
+
+// ---------- Formatting ----------
+function fmtMoney(n){
+  if (!isFinite(n)) return "$0";
+  const abs = Math.abs(n);
+  if (abs >= 1_000_000) return "$" + (n/1_000_000).toFixed(2) + "M";
+  if (abs >= 1_000) return "$" + (n/1_000).toFixed(1) + "K";
+  return "$" + n.toFixed(0);
+}
+function fmtINRShort(n){
+  const abs = Math.abs(n);
+  if (abs >= 1e7) return "₹" + (n/1e7).toFixed(2) + " Cr";
+  if (abs >= 1e5) return "₹" + (n/1e5).toFixed(2) + " L";
+  return "₹" + Math.round(n).toLocaleString("en-IN");
+}
+function fmtCurrencyShort(usdVal){
+  if (currentCurrency === 'USD') return fmtMoney(usdVal);
+  return fmtINRShort(usdVal * exchangeRate);
+}
+function fmtCurrencyFull(usdVal){
+  if (currentCurrency === 'USD') return "$" + Math.round(usdVal).toLocaleString("en-US");
+  return "₹" + Math.round(usdVal * exchangeRate).toLocaleString("en-IN");
+}
+function normName(name){
+  if (!name) return "";
+  return name.trim().toLowerCase().split(/\s+/)[0];
+}
+function parseNum(v){
+  if (v === undefined || v === null) return 0;
+  const cleaned = String(v).replace(/[^0-9.\-]/g, "");
+  const n = parseFloat(cleaned);
+  return isNaN(n) ? 0 : n;
+}
+function uniqueNonEmpty(values){
+  return Array.from(new Set(values.map(v => (v||'').trim()).filter(Boolean)));
+}
+function getSalesRoster(){
+  const all = uniqueNonEmpty(rawBookingRows.map(r => r["Sales Person"]));
+  if (salesPersonFilter === 'Active') {
+    return all.filter(n => ACTIVE_SALES_PERSONS_LC.includes(n.toLowerCase()));
+  }
+  return all;
+}
+
+// ---------- Dashboard tab switching ----------
+function switchDashboard(which){
+  const views = { goal: 'goalDashboardView', sales: 'salesDashboardView', receipt: 'receiptDashboardView', portfolio: 'portfolioDashboardView', vpboard: 'vpboardDashboardView', linkedin: 'linkedinDashboardView', bank: 'bankDashboardView', investments: 'investmentsDashboardView', hr: 'hrDashboardView', performance: 'performanceDashboardView' };
+  Object.entries(views).forEach(([key, id]) => {
+    document.getElementById(id).style.display = (key === which) ? 'block' : 'none';
+  });
+  document.querySelectorAll('.dash-tab').forEach(b => b.classList.toggle('active', b.dataset.dash === which));
+}
+
+function goToSalesPipeline(){
+  switchDashboard('sales');
+  setTimeout(() => document.getElementById('salesPipelineSection').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+}
+function goToDeliveryProjection(){
+  switchDashboard('receipt');
+  setTimeout(() => document.getElementById('deliveryProjectionSection').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+}
+
+// ---------- Fetching ----------
+async function fetchCsv(url){
+  // Google's own serving layer can cache a published CSV URL for a few
+  // minutes regardless of our fetch cache setting — appending a unique
+  // param each time forces every request to be treated as "new".
+  const bustedUrl = url + (url.includes('?') ? '&' : '?') + '_cb=' + Date.now();
+  const response = await fetch(bustedUrl, { method: 'GET', mode: 'cors', cache: 'no-store' });
+  if (!response.ok) throw new Error(`HTTP ${response.status} fetching ${url}`);
+  const text = await response.text();
+  const parsed = Papa.parse(text, { header: true, skipEmptyLines: true });
+  return parsed.data;
+}
+
+function showError(message){
+  document.getElementById('lastRefreshed').textContent = "Refresh failed";
+  let box = document.getElementById('errorBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'errorBox';
+    box.style.cssText = 'margin-top:8px; padding:10px 14px; background:#FDECEC; border:1px solid var(--red); border-radius:8px; font-family:JetBrains Mono, monospace; font-size:12px; color:var(--red); max-width:420px; text-align:left;';
+    document.querySelector('.meta').appendChild(box);
+  }
+  box.textContent = message;
+}
+
+// ---------- CSV export ----------
+function downloadCsv(filename, rows){
+  if (!rows || !rows.length) { alert('No data to export yet — try refreshing the dashboard first.'); return; }
+  const csv = Papa.unparse(rows);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+function exportSummary(){
+  const summary = [
+    { Metric: 'Total Bookings', Value: document.getElementById('kpiBookings').title || document.getElementById('kpiBookings').textContent },
+    { Metric: 'Total Receipts', Value: fmtCurrencyFull(lastTotalReceipt) },
+    { Metric: 'Pipeline (Proposal Shared)', Value: document.getElementById('kpiPipeline').title || document.getElementById('kpiPipeline').textContent },
+    { Metric: 'Total Projection (EWMS)', Value: fmtCurrencyFull(lastTotalProjection) },
+    { Metric: 'Unique Clients (New)', Value: document.getElementById('kpiUniqueClients').textContent },
+    { Metric: 'Kick-off % Ratio', Value: document.getElementById('kpiKickoffPct').textContent },
+    { Metric: 'Currency', Value: currentCurrency + (currentCurrency === 'INR' ? ` (rate: 1 USD = ${exchangeRate} INR)` : '') },
+    { Metric: 'Filters', Value: `Quarter=${selectedQuarter}, FY=${selectedFY}, SalesPerson=${salesPersonFilter}` }
+  ];
+  downloadCsv('dashboard_summary.csv', summary);
+}
+
+// ---------- Currency toggle ----------
+function setCurrency(c){
+  currentCurrency = c;
+  document.querySelectorAll('#currencyToggle button').forEach(b => b.classList.toggle('active', b.dataset.val === c));
+  reRenderAll();
+}
+function setExchangeRate(v){
+  const parsed = parseFloat(v);
+  exchangeRate = isNaN(parsed) ? 84 : parsed;
+  if (currentCurrency === 'INR') reRenderAll();
+}
+let lastHeroValues = { total: null, bank: null, inv: null, od: null };
+function updateHeroLiquidity(total, bank, inv, od){
+  lastHeroValues = { total, bank, inv, od };
+  renderHeroLiquidity();
+}
+function renderHeroLiquidity(){
+  const { total, bank, inv, od } = lastHeroValues;
+  const heroEl = document.getElementById('heroLiquidity');
+  if (!heroEl) return;
+  heroEl.textContent = total !== null ? fmtCurrencyShort(total) : '—';
+  const bankEl = document.getElementById('chipBank'); if (bankEl) bankEl.textContent = bank !== null ? fmtCurrencyShort(bank) : '—';
+  const invEl = document.getElementById('chipInv'); if (invEl) invEl.textContent = inv !== null ? fmtCurrencyShort(inv) : '—';
+  const odEl = document.getElementById('chipOD'); if (odEl) odEl.textContent = od !== null ? fmtCurrencyShort(od) : '—';
+}
+
+function reRenderAll(){
+  applyBookingFilter();
+  if (rawEwmsRows.length) renderEwms(rawEwmsRows);
+  if (rawPipelineRows.length) { renderPipelineSection(rawPipelineRows); renderPortfolioView(rawPipelineRows); }
+  tryRenderGoals();
+  if (rawFinancialPosition) renderBankTreasury();
+  renderHeroLiquidity();
+}
+
+// ---------- Load ----------
+async function loadAll(){
+  document.getElementById('lastRefreshed').textContent = "Refreshing…";
+  const existingError = document.getElementById('errorBox');
+  if (existingError) existingError.remove();
+
+  try {
+    const [bookingRows, pipelineRows] = await Promise.all([
+      fetchCsv(BOOKINGS_CSV),
+      fetchCsv(PIPELINE_CSV)
+    ]);
+    rawBookingRows = bookingRows;
+    rawPipelineRows = pipelineRows;
+    buildFilterTabs(bookingRows);
+    applyBookingFilter();
+    renderPipelineSection(pipelineRows);
+    renderPortfolioView(pipelineRows);
+    tryRenderGoals();
+    const now = new Date();
+    document.getElementById('lastRefreshed').textContent =
+      "Last refreshed " + now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) + " · " + now.toLocaleDateString();
+  } catch (err) {
+    console.error(err);
+    showError(err.message || String(err));
+  }
+
+  await loadEwms();
+  loadLinkedinOutbound();
+  loadHrData();
+  loadVpTargets();
+  loadHrCost();
+}
+
+function buildFilterTabs(bookingRows){
+  const quarters = ['All', 'Q1', 'Q2', 'Q3', 'Q4'];
+  const fyValues = uniqueNonEmpty(bookingRows.map(r => r["FY"])).sort();
+  const fys = ['All', ...fyValues];
+
+  const qContainer = document.getElementById('quarterTabs');
+  qContainer.innerHTML = quarters.map(q =>
+    `<button data-val="${q}" class="${q === selectedQuarter ? 'active' : ''}" onclick="setQuarter('${q}')">${q}</button>`
+  ).join('');
+
+  const fyContainer = document.getElementById('fyTabs');
+  if (!fyValues.includes(selectedFY) && selectedFY !== 'All') selectedFY = 'All';
+  fyContainer.innerHTML = fys.map(fy =>
+    `<button data-val="${fy}" class="${fy === selectedFY ? 'active' : ''}" onclick="setFY('${fy}')">${fy === 'All' ? 'All' : 'FY ' + fy}</button>`
+  ).join('');
+}
+
+function setQuarter(q){ selectedQuarter = q; refreshTabStyles(); applyBookingFilter(); }
+function setFY(fy){ selectedFY = fy; refreshTabStyles(); applyBookingFilter(); }
+function setSalesPersonFilter(v){ salesPersonFilter = v; refreshTabStyles(); applyBookingFilter(); }
+function refreshTabStyles(){
+  document.querySelectorAll('#quarterTabs button').forEach(b => b.classList.toggle('active', b.dataset.val === selectedQuarter));
+  document.querySelectorAll('#fyTabs button').forEach(b => b.classList.toggle('active', b.dataset.val === selectedFY));
+  document.querySelectorAll('#salesPersonTabs button').forEach(b => b.classList.toggle('active', b.dataset.val === salesPersonFilter));
+}
+
+function applyBookingFilter(){
+  const filtered = rawBookingRows.filter(row => {
+    const quarterStr = (row["Quarter"] || "").trim();
+    const fyStr = (row["FY"] || "").trim();
+    const quarterToken = quarterStr.split(" ")[0];
+    const quarterOk = selectedQuarter === 'All' || quarterToken === selectedQuarter;
+    const fyOk = selectedFY === 'All' || fyStr === selectedFY;
+    const sp = (row["Sales Person"] || "").trim().toLowerCase();
+    const spOk = salesPersonFilter === 'All' || ACTIVE_SALES_PERSONS_LC.includes(sp);
+    return quarterOk && fyOk && spOk;
+  });
+  lastFilteredBookingRows = filtered;
+  renderBookingsPipelineAndReceipts(filtered, rawPipelineRows);
+  renderKickoffChart(filtered);
+  renderSalesPerformanceTable(filtered);
+  renderExtraKpis(filtered);
+}
+
+function renderExtraKpis(bookingRows){
+  const newClientNames = new Set();
+  bookingRows.forEach(row => {
+    const cx = (row["Cx Category"] || "").trim().toLowerCase();
+    const client = (row["Client Name"] || "").trim();
+    if (cx === 'new' && client) newClientNames.add(client.toLowerCase());
+  });
+  document.getElementById('kpiUniqueClients').textContent = newClientNames.size;
+
+  let totalFresh = 0, totalKickoff = 0;
+  bookingRows.forEach(row => {
+    const category = (row["Sales Category"] || "").toLowerCase().trim();
+    if (category.includes('milestone')) return;
+    if (category === 'fresh') {
+      totalFresh += parseNum(row["Booking"]);
+      totalKickoff += parseNum(row["Receipt Amount"]);
+    }
+  });
+  const kickoffPct = totalFresh > 0 ? (totalKickoff/totalFresh*100) : 0;
+  document.getElementById('kpiKickoffPct').textContent = kickoffPct.toFixed(0) + '%';
+}
+
+async function loadEwms(){
+  try {
+    const rows = await fetchCsv(EWMS_CSV);
+    rawEwmsRows = rows;
+    renderEwms(rows);
+    tryRenderGoals();
+  } catch (err) {
+    console.error('EWMS fetch failed:', err);
+    const card = document.getElementById('ewmsErrorCard');
+    const wrap = document.getElementById('ewmsChartWrap').closest('.chart-scroll');
+    card.style.display = 'block';
+    wrap.style.display = 'none';
+    card.innerHTML = `Could not load EWMS data: <b>${err.message || err}</b><br>`
+      + `Make sure the EWMS_Projection tab is still published to web as CSV, and that the sync script has been run recently.`;
+  }
+}
+
+// ---------- Outbound LinkedIn ----------
+async function loadLinkedinOutbound(){
+  try {
+    const results = await Promise.all(LINKEDIN_SOURCES.map(url => fetchCsv(url).catch(err => {
+      console.error('LinkedIn source failed:', url, err);
+      return [];
+    })));
+    rawLinkedinRows = results.flat();
+    buildLinkedinFilterControls(rawLinkedinRows);
+    applyLinkedinFilters();
+  } catch (err) {
+    console.error('LinkedIn outbound fetch failed:', err);
+  }
+}
+
+// Reachout dates come as "30-June-2026" style strings — parse manually.
+function parseLiDate(str){
+  if (!str) return null;
+  const parts = str.trim().split('-');
+  if (parts.length !== 3) return null;
+  const months = { january:0, february:1, march:2, april:3, may:4, june:5, july:6, august:7, september:8, october:9, november:10, december:11 };
+  const day = parseInt(parts[0], 10);
+  const mon = months[parts[1].trim().toLowerCase()];
+  const year = parseInt(parts[2], 10);
+  if (isNaN(day) || mon === undefined || isNaN(year)) return null;
+  return new Date(year, mon, day);
+}
+
+function buildLinkedinFilterControls(rows){
+  const users = Array.from(new Set(rows.map(r => getLiBdmName(r)).filter(Boolean))).sort();
+  const userSelect = document.getElementById('liUserFilter');
+  userSelect.innerHTML = '<option value="All">All Users</option>' + users.map(u => `<option value="${u}">${u}</option>`).join('');
+
+  const monthSet = new Set();
+  rows.forEach(r => {
+    const d = parseLiDate(r["Linkedin_Reachout_Date"]);
+    if (d) monthSet.add(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`);
+  });
+  const months = Array.from(monthSet).sort();
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const monthSelect = document.getElementById('liMonthFilter');
+  monthSelect.innerHTML = '<option value="All">All Months</option>' + months.map(m => {
+    const [y, mo] = m.split('-');
+    return `<option value="${m}">${monthNames[parseInt(mo,10)-1]} ${y}</option>`;
+  }).join('');
+}
+
+function setLiUser(v){ liUserFilter = v; applyLinkedinFilters(); }
+function setLiMonth(v){ liMonthFilter = v; applyLinkedinFilters(); }
+function setLiDateFrom(v){ liDateFrom = v; applyLinkedinFilters(); }
+function setLiDateTo(v){ liDateTo = v; applyLinkedinFilters(); }
+function setLiStatus(v){ liStatusFilter = v; applyLinkedinFilters(); }
+function resetLiFilters(){
+  liUserFilter = 'All'; liMonthFilter = 'All'; liDateFrom = ''; liDateTo = ''; liStatusFilter = 'All';
+  document.getElementById('liUserFilter').value = 'All';
+  document.getElementById('liMonthFilter').value = 'All';
+  document.getElementById('liDateFrom').value = '';
+  document.getElementById('liDateTo').value = '';
+  document.getElementById('liStatusFilter').value = 'All';
+  applyLinkedinFilters();
+}
+
+function applyLinkedinFilters(){
+  const filtered = rawLinkedinRows.filter(row => {
+    const bdm = getLiBdmName(row);
+    if (liUserFilter !== 'All' && bdm !== liUserFilter) return false;
+
+    const rawStatus = (row["Linkedin_Request_Status"]||"").trim().toLowerCase();
+    const stage = LI_STATUS_ALIASES[rawStatus] || '';
+    if (liStatusFilter !== 'All' && stage !== liStatusFilter) return false;
+
+    const date = parseLiDate(row["Linkedin_Reachout_Date"]);
+    if (liMonthFilter !== 'All') {
+      if (!date) return false;
+      const key = `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;
+      if (key !== liMonthFilter) return false;
+    }
+    if (liDateFrom) { if (!date || date < new Date(liDateFrom+'T00:00:00')) return false; }
+    if (liDateTo) { if (!date || date > new Date(liDateTo+'T23:59:59')) return false; }
+    return true;
+  });
+  renderLinkedin(filtered);
+}
+
+// ---------- HR ----------
+async function loadHrData(){
+  try {
+    const rows = await fetchCsv(HR_CSV);
+    rawHrRows = rows;
+    renderHr(rows);
+    tryRenderGoals();
+  } catch (err) {
+    console.error('HR data fetch failed:', err);
+  }
+}
+
+// The cost sheet is a raw multi-table print export, not a clean single table — fetch it
+// unparsed (no header:true) and pull out only the department salary/headcount block at
+// the top. Month columns are detected dynamically ("Apr-26" style headers, each followed
+// by a Count/Salary pair) so this keeps working as new months get appended to the sheet.
+async function fetchRawCsvRows(url){
+  const bustedUrl = url + (url.includes('?') ? '&' : '?') + '_cb=' + Date.now();
+  const response = await fetch(bustedUrl, { method: 'GET', mode: 'cors', cache: 'no-store' });
+  if (!response.ok) throw new Error(`HTTP ${response.status} fetching ${url}`);
+  const text = await response.text();
+  return Papa.parse(text, { header: false, skipEmptyLines: false }).data;
+}
+
+function parseHrCostSheet(grid){
+  if (!grid || grid.length < 3) return [];
+  const headerRow = grid[0] || [];
+  const monthCols = [];
+  const monthPattern = /^[A-Za-z]{3}-\d{2}$/;
+  let i = 1;
+  while (i < headerRow.length && monthPattern.test((headerRow[i] || '').trim())) {
+    monthCols.push({ label: headerRow[i].trim(), countCol: i, salaryCol: i + 1 });
+    i += 2;
+  }
+  if (!monthCols.length) return [];
+
+  const out = [];
+  for (let r = 2; r < grid.length; r++) {
+    const row = grid[r];
+    if (!row) continue;
+    const label = (row[0] || '').trim();
+    if (!label || label.toLowerCase() === 'total') break; // stop at the Total row / blank separator before the next table block
+    const months = monthCols.map(mc => ({
+      label: mc.label,
+      count: parseNum(row[mc.countCol]),
+      salary: parseNum(row[mc.salaryCol])
+    }));
+    out.push({ label, months });
+  }
+  return out;
+}
+
+// The same sheet also has a "Financial Position as on <date>" block further down —
+// bank balances, overdraft, and investments — parsed from the same raw grid.
+// Values in this block are already in ₹ Crore (not raw rupees like the salary block).
+function parseFinancialPositionBlock(grid){
+  const idx = grid.findIndex(row => row && (row[0] || '').trim().toLowerCase().startsWith('financial position'));
+  if (idx === -1) return null;
+  const asOfDate = (grid[idx][1] || '').trim();
+  const rawItems = [];
+  let total = null;
+  for (let r = idx + 1; r < grid.length; r++) {
+    const row = grid[r];
+    if (!row) break;
+    const label = (row[0] || '').trim();
+    if (!label) break;
+    const valueCr = parseNum(row[1]);
+    if (label.toLowerCase() === 'total') { total = valueCr; break; }
+    rawItems.push({ label, valueCr });
+  }
+
+  // Dedupe case-insensitively — the source sheet has had the same line item appear twice
+  // under slightly different casing (e.g. "Investor Funds" / "Investor funds"). Sum their
+  // values into one row instead of showing both, keeping whichever casing appeared first.
+  // "Investor Funds FDR" and "PMS Funds" are also folded into the same "Investor Funds"
+  // line per Vikas's request — they're all the same investor-fund pool for this view.
+  const FINANCIAL_POSITION_LABEL_ALIASES = {
+    'investor funds fdr': 'Investor Funds',
+    'pms funds': 'Investor Funds'
+  };
+  // The standalone "Investor Funds" row's own value is not a real, separate amount — it's
+  // a category label. The actual figure is the sum of "Investor Funds FDR" + "PMS Funds"
+  // only, so that row's own value is deliberately excluded from the merged total below.
+  const IGNORE_OWN_VALUE_LABELS = new Set(['investor funds']);
+  const dedupMap = {};
+  const dedupOrder = [];
+  rawItems.forEach(it => {
+    const lowerLabel = it.label.toLowerCase();
+    const aliasedLabel = FINANCIAL_POSITION_LABEL_ALIASES[lowerLabel] || it.label;
+    const key = aliasedLabel.toLowerCase();
+    if (!dedupMap[key]) { dedupMap[key] = { label: aliasedLabel, valueCr: 0 }; dedupOrder.push(key); }
+    if (!IGNORE_OWN_VALUE_LABELS.has(lowerLabel)) dedupMap[key].valueCr += it.valueCr;
+  });
+  const items = dedupOrder.map(k => dedupMap[k]);
+
+  // The sheet groups these into "Bank Fund" and "Investor Fund" — rather than hardcoding
+  // exact item names (which drifted once already), split at the "Total Banking Operational
+  // Fund" row, which is the running subtotal marking the end of the Bank Fund group. Falls
+  // back to treating everything as Bank Fund if that marker isn't found (e.g. older sheets).
+  const splitIdx = items.findIndex(it => it.label.toLowerCase().includes('total banking operational fund'));
+  const bankItems = splitIdx === -1 ? items : items.slice(0, splitIdx + 1);
+  const restItems = splitIdx === -1 ? [] : items.slice(splitIdx + 1);
+  const bankSubtotalGiven = splitIdx !== -1; // true when "Total Banking Operational Fund" itself is one of bankItems
+
+  // Pull "Mutual Fund - Gratuity" and "OD Available to use" out into their own named
+  // groups — they're a different kind of fund (an employee-liability provision, and
+  // unused credit headroom respectively) rather than actual investor money, so they get
+  // their own card + KPI rather than being folded into the general Investor Fund total.
+  const gratuityItem = restItems.find(it => it.label.toLowerCase().includes('gratuity')) || null;
+  const odAvailableItem = restItems.find(it => /^od\b/i.test(it.label.trim()) && /use/i.test(it.label)) || null;
+  const investorItems = restItems.filter(it => it !== gratuityItem && it !== odAvailableItem);
+
+  return { asOfDate, items, bankItems, investorItems, gratuityItem, odAvailableItem, bankSubtotalGiven, total };
+}
+
+function crToUsdAmount(cr){ return (cr * 10000000) / exchangeRate; }
+
+function renderBankTreasury(){
+  const placeholder = document.getElementById('treasuryPlaceholder');
+  const content = document.getElementById('treasuryContent');
+  if (!placeholder || !content) {
+    return;
+  }
+  if (!rawFinancialPosition) {
+    placeholder.style.display = 'block';
+    content.style.display = 'none';
+    updateHeroLiquidity(null, null, null);
+    return;
+  }
+  placeholder.style.display = 'none';
+  content.style.display = 'block';
+
+  const { bankItems, investorItems, gratuityItem, odAvailableItem, bankSubtotalGiven } = rawFinancialPosition;
+
+  // "Total Banking Operational Fund" is already the net subtotal of everything above it
+  // in that group (bank balances minus overdraft, plus any conversion adjustment) — use
+  // it directly for the Bank Fund KPI rather than re-summing the individual rows, which
+  // would double-count it. If that marker row wasn't found, fall back to summing directly.
+  const bankCr = bankSubtotalGiven ? bankItems[bankItems.length - 1].valueCr : bankItems.reduce((s, it) => s + it.valueCr, 0);
+  const investorCr = investorItems.reduce((s, it) => s + it.valueCr, 0);
+  const gratuityCr = gratuityItem ? gratuityItem.valueCr : 0;
+  const odAvailableCr = odAvailableItem ? odAvailableItem.valueCr : 0;
+  const overdraftItem = bankItems.find(it => it.label.toLowerCase().includes('overdraft limit used'));
+  const overdraftCr = Math.abs(overdraftItem ? overdraftItem.valueCr : 0);
+  const totalCr = rawFinancialPosition.total !== null ? rawFinancialPosition.total : (bankCr + investorCr + gratuityCr + odAvailableCr);
+  updateHeroLiquidity(crToUsdAmount(totalCr), crToUsdAmount(bankCr), crToUsdAmount(investorCr), crToUsdAmount(overdraftCr));
+
+  document.getElementById('kpiTreasuryTotal').textContent = fmtCurrencyShort(crToUsdAmount(totalCr));
+  const asOfEl = document.getElementById('financialPositionAsOf');
+  if (asOfEl) asOfEl.textContent = rawFinancialPosition.asOfDate ? `Financial Position as on ${rawFinancialPosition.asOfDate}` : '';
+  document.getElementById('kpiTreasuryAsOf').textContent = rawFinancialPosition.asOfDate ? `As of ${rawFinancialPosition.asOfDate} · Bank Fund + Investor Fund` : 'Bank Fund + Investor Fund';
+  document.getElementById('kpiTreasuryBank').textContent = fmtCurrencyShort(crToUsdAmount(bankCr));
+  document.getElementById('kpiTreasuryInvestments').textContent = fmtCurrencyShort(crToUsdAmount(investorCr));
+  document.getElementById('kpiTreasuryOverdraft').textContent = fmtCurrencyShort(crToUsdAmount(overdraftCr));
+  const gratuityKpiEl = document.getElementById('kpiTreasuryGratuity');
+  if (gratuityKpiEl) gratuityKpiEl.textContent = fmtCurrencyShort(crToUsdAmount(gratuityCr));
+  const odKpiEl = document.getElementById('kpiTreasuryOdAvailable');
+  if (odKpiEl) odKpiEl.textContent = fmtCurrencyShort(crToUsdAmount(odAvailableCr));
+
+  lastTreasuryRows = rawFinancialPosition.items.map(it => ({ Item: it.label, ValueINRCr: it.valueCr, ValueUSD: crToUsdAmount(it.valueCr) }));
+
+  function renderFundTable(items, wrapId, explicitTotal){
+    // explicitTotal: pass a number to render it as the closing total-row (used for Bank
+    // Fund, whose last row IS already the subtotal); pass null to sum the rows ourselves
+    // (used for Investor Fund, which has no such subtotal row of its own).
+    const hasOwnSubtotal = explicitTotal !== null;
+    const displayItems = hasOwnSubtotal ? items.slice(0, -1) : items;
+    const total = hasOwnSubtotal ? explicitTotal : items.reduce((s, it) => s + it.valueCr, 0);
+    const totalLabel = hasOwnSubtotal ? items[items.length - 1].label : 'Total';
+    let h = `<table class="data-table"><thead><tr><th>Item</th><th>₹ Cr</th><th>Value</th></tr></thead><tbody>`;
+    displayItems.forEach(it => {
+      const isNegative = it.valueCr < 0;
+      h += `<tr><td>${it.label}</td><td>${isNegative ? '−' : ''}₹${Math.abs(it.valueCr).toFixed(2)} Cr</td><td>${isNegative ? '−' : ''}${fmtCurrencyFull(Math.abs(crToUsdAmount(it.valueCr)))}</td></tr>`;
+    });
+    h += `<tr class="total-row"><td>${totalLabel}</td><td>₹${total.toFixed(2)} Cr</td><td>${fmtCurrencyFull(crToUsdAmount(total))}</td></tr>`;
+    h += `</tbody></table>`;
+    const el = document.getElementById(wrapId);
+    if (el) el.innerHTML = h;
+    const rows = displayItems.map(it => ({ Item: it.label, ValueINRCr: it.valueCr, ValueUSD: crToUsdAmount(it.valueCr) }));
+    rows.push({ Item: totalLabel, ValueINRCr: total, ValueUSD: crToUsdAmount(total) });
+    return rows;
+  }
+  lastBankFundRows = renderFundTable(bankItems, 'bankFundTableWrap', bankSubtotalGiven ? bankCr : null);
+  lastInvestorFundRows = renderFundTable(investorItems, 'investorFundTableWrap', null);
+  lastGratuityFundRows = renderFundTable(gratuityItem ? [gratuityItem] : [], 'gratuityFundTableWrap', null);
+  lastOdAvailableFundRows = renderFundTable(odAvailableItem ? [odAvailableItem] : [], 'odAvailableFundTableWrap', null);
+}
+
+async function loadHrCost(){
+  try {
+    const grid = await fetchRawCsvRows(HR_COST_CSV);
+    rawHrCostRows = parseHrCostSheet(grid);
+    tryRenderHrCostPerf();
+    rawFinancialPosition = parseFinancialPositionBlock(grid);
+    renderBankTreasury();
+  } catch (err) {
+    console.error('HR cost sheet fetch failed:', err);
+  }
+}
+
+function tryRenderHrCostPerf(){
+  if (rawHrCostRows.length) renderHrCostPerf();
+}
+
+let chartHrCostPnl;
+let chartHrCostPnlPrev;
+function buildCostPerfRows(quarter, fy, receiptByOwner, vpAchieved, literalSalesPerson){
+  // Some cost-sheet rows share a canonical revenue owner (e.g. ASB and Technology &
+  // Digital Operations both roll up to Deepak in Bookings/Receipts) — merge those into
+  // one row (summing headcount + cost) BEFORE joining revenue, so a shared revenue figure
+  // never gets counted twice against two separate cost lines.
+  const grouped = {};
+  const passthrough = [];
+  rawHrCostRows.forEach(dept => {
+    // Only the months that fall inside THIS quarter — once the sheet spans more than one
+    // quarter, summing every month regardless of period would blend two quarters together.
+    const { totalSalary, headcount: latestHeadcount, monthsFound } = sumCostForQuarter(dept.months, quarter, fy);
+    if (!monthsFound) return; // this department has no cost data for this quarter at all
+    const mapping = HR_COST_LABEL_MAP[dept.label] || { canonical: null, type: 'unmapped', note: 'Not recognized — add this label to HR_COST_LABEL_MAP.' };
+    if (mapping.canonical && (mapping.type === 'delivery' || mapping.type === 'sales_vp' || mapping.type === 'literal_sales_person')) {
+      const key = mapping.type + ':' + mapping.canonical;
+      if (!grouped[key]) grouped[key] = { canonical: mapping.canonical, type: mapping.type, note: mapping.note, labels: [], headcount: 0, costInr: 0 };
+      grouped[key].labels.push(dept.label);
+      grouped[key].headcount += latestHeadcount;
+      grouped[key].costInr += totalSalary;
+    } else {
+      passthrough.push({ label: dept.label, headcount: latestHeadcount, costInr: totalSalary, mapping });
+    }
+  });
+  const mergedRows = Object.values(grouped).map(g => ({
+    label: MERGED_ROW_LABEL_OVERRIDES[g.canonical + ':' + g.type] || (g.labels.length > 1 ? `${g.canonical} (${g.labels.join(' + ')})` : g.labels[0]),
+    headcount: g.headcount, costInr: g.costInr,
+    mapping: { canonical: g.canonical, type: g.type, note: g.note }
+  }));
+
+  return [...mergedRows, ...passthrough].map(d => {
+    const mapping = d.mapping;
+    let revenue = null;
+    if (mapping.type === 'delivery' && mapping.canonical) revenue = receiptByOwner[mapping.canonical] || 0;
+    else if (mapping.type === 'sales_vp' && mapping.canonical) revenue = vpAchieved[mapping.canonical] || 0;
+    else if (mapping.type === 'literal_sales_person' && mapping.canonical) revenue = literalSalesPerson[mapping.canonical] || 0;
+    const hasRevenue = revenue !== null && revenue !== undefined;
+    // Salary Cost comes from the accounts sheet in raw INR rupees, while Revenue (Booking/
+    // Receipts) is already in this app's internal USD-equivalent unit — convert cost to the
+    // same unit before comparing them, or the $ toggle shows rupees mislabeled as dollars
+    // (and the ₹ toggle double-converts, inflating it ~84x).
+    const costInr = d.costInr;
+    const cost = costInr / exchangeRate;
+    const margin = hasRevenue ? revenue - cost : null;
+    const marginPct = hasRevenue && revenue > 0 ? (margin / revenue * 100) : null;
+    const costRatio = hasRevenue && revenue > 0 ? (cost / revenue) : null;
+    const revenuePerHead = hasRevenue && d.headcount > 0 ? (revenue / d.headcount) : null;
+    return { label: d.label, headcount: d.headcount, cost, costInr, mapping, revenue, hasRevenue, margin, marginPct, costRatio, revenuePerHead };
+  }).sort((a,b) => b.cost - a.cost);
+}
+
+const formulaCaption = (text) => `<br><span style="font-size:9px; color:var(--muted); font-weight:400; text-transform:none; letter-spacing:0;">${text}</span>`;
+
+function renderCostPerfInto(rows, tableWrapId, chartWrapId, chartCanvasId, chartRef){
+  const wrap = document.getElementById(tableWrapId);
+  if (!wrap) return chartRef;
+
+  const chartRows = rows.filter(r => r.hasRevenue).sort((a,b) => b.revenue - a.revenue);
+  const chartWrapEl = document.getElementById(chartWrapId);
+  let newChartRef = chartRef;
+  if (chartWrapEl) {
+    chartWrapEl.style.height = Math.max(220, chartRows.length * 40 + 50) + 'px';
+    const ctx = document.getElementById(chartCanvasId).getContext('2d');
+    if (chartRef) chartRef.destroy();
+    newChartRef = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: chartRows.map(r => r.label.replace(/ - .*/, '')),
+        datasets: [
+          { label: 'Revenue', data: chartRows.map(r => r.revenue), backgroundColor: (c) => barGradient(c, '#A8E6C3', '#1E824C'), borderRadius: 5, maxBarThickness: 16, datalabels: datalabelConfig(false, '#1E824C') },
+          { label: 'Salary Cost', data: chartRows.map(r => r.cost), backgroundColor: (c) => barGradient(c, '#F5B7B1', '#C0392B'), borderRadius: 5, maxBarThickness: 16, datalabels: datalabelConfig(false, '#C0392B') }
+        ]
+      },
+      options: chartOptions(true, 'money')
+    });
+  }
+
+  let html = `<table class="data-table grid-table"><thead><tr>
+    <th>Department</th><th>Headcount</th><th>Salary Cost</th><th>Revenue</th>
+    <th>Margin${formulaCaption('Revenue − Cost')}</th>
+    <th>Margin %${formulaCaption('(Margin ÷ Revenue) × 100')}</th>
+    <th>Cost / ₹1 Revenue${formulaCaption('Cost ÷ Revenue')}</th>
+    <th>Revenue / Head${formulaCaption('Revenue ÷ Headcount')}</th>
+  </tr></thead><tbody>`;
+  rows.forEach(r => {
+    const revenueCell = r.hasRevenue ? fmtCurrencyShort(r.revenue) : '—';
+    const marginCell = r.hasRevenue ? fmtCurrencyShort(r.margin) : '—';
+    const marginPctCell = (r.hasRevenue && r.marginPct !== null) ? r.marginPct.toFixed(1) + '%' : '—';
+    const ratioCell = r.costRatio !== null ? '₹' + r.costRatio.toFixed(2) : '—';
+    const perHeadCell = r.revenuePerHead !== null ? fmtCurrencyShort(r.revenuePerHead) : '—';
+    let flag = '';
+    if (r.mapping.type === 'support') flag = `<br><span style="font-size:11px; color:var(--muted); font-weight:400;">Support — no direct revenue</span>`;
+    else if (r.mapping.type === 'unmapped') flag = `<br><span style="font-size:11px; color:var(--muted); font-weight:400;">⚠ ${r.mapping.note || 'Not mapped to a revenue source'}</span>`;
+    else if (r.mapping.note) flag = `<br><span style="font-size:11px; color:var(--muted); font-weight:400;">ℹ ${r.mapping.note}</span>`;
+    html += `<tr><td>${r.label}${flag}</td><td>${r.headcount}</td><td>${fmtCurrencyShort(r.cost)}</td><td>${revenueCell}</td><td>${marginCell}</td><td>${marginPctCell}</td><td>${ratioCell}</td><td>${perHeadCell}</td></tr>`;
+  });
+  const totalCost = rows.reduce((s,r) => s + r.cost, 0);
+  const totalRevenue = rows.reduce((s,r) => s + (r.hasRevenue ? r.revenue : 0), 0);
+  const totalHeadcount = rows.reduce((s,r) => s + r.headcount, 0);
+  html += `<tr class="total-row"><td>Total</td><td>${totalHeadcount}</td><td>${fmtCurrencyShort(totalCost)}</td><td>${fmtCurrencyShort(totalRevenue)}</td><td>${fmtCurrencyShort(totalRevenue-totalCost)}</td><td></td><td></td><td></td></tr>`;
+  html += `</tbody></table>`;
+  wrap.innerHTML = html;
+  return newChartRef;
+}
+
+function renderHrCostPerf(){
+  if (!rawHrCostRows.length) return;
+  const curQ = lastCostPeriodQuarter, curFy = lastCostPeriodFy;
+  const prevQ = lastCostPeriodQuarterPrev, prevFy = lastCostPeriodFyPrev;
+
+  const noteWrap = document.getElementById('hrCostPerfMonthNote');
+  if (noteWrap) noteWrap.textContent = lastCostPeriodLabel ? `Showing ${lastCostPeriodLabel} — Salary Cost summed across this quarter's months in the cost sheet, Revenue filtered to the same quarter.` : '';
+  const noteWrapPrev = document.getElementById('hrCostPerfMonthNotePrev');
+  if (noteWrapPrev) noteWrapPrev.textContent = lastCostPeriodLabelPrev ? `Showing ${lastCostPeriodLabelPrev}.` : 'No earlier quarter found in the cost sheet yet.';
+
+  const rows = buildCostPerfRows(curQ, curFy, lastCostPeriodReceiptByOwner, lastCostPeriodVpAchieved, lastCostPeriodLiteralSalesPerson);
+  lastHrCostPerfRows = rows.map(r => ({
+    Department: r.label, Period: lastCostPeriodLabel, Headcount: r.headcount, SalaryCostINR: r.costInr,
+    Revenue: r.hasRevenue ? r.revenue : '', Margin: r.hasRevenue ? r.margin : '',
+    MarginPct: r.hasRevenue && r.marginPct !== null ? r.marginPct.toFixed(1) + '%' : '',
+    CostToRevenueRatio: r.costRatio !== null ? r.costRatio.toFixed(2) : '',
+    RevenuePerHead: r.revenuePerHead !== null ? r.revenuePerHead : '',
+    Note: r.mapping.note || ''
+  }));
+  chartHrCostPnl = renderCostPerfInto(rows, 'hrCostPerfTableWrap', 'hrCostPnlChartWrap', 'chartHrCostPnl', chartHrCostPnl);
+
+  const prevSectionEl = document.getElementById('hrCostPerfPrevSection');
+  if (prevPeriod_hasData()) {
+    if (prevSectionEl) prevSectionEl.style.display = 'block';
+    const rowsPrev = buildCostPerfRows(prevQ, prevFy, lastCostPeriodReceiptByOwnerPrev, lastCostPeriodVpAchievedPrev, lastCostPeriodLiteralSalesPersonPrev);
+    lastHrCostPerfRowsPrev = rowsPrev.map(r => ({
+      Department: r.label, Period: lastCostPeriodLabelPrev, Headcount: r.headcount, SalaryCostINR: r.costInr,
+      Revenue: r.hasRevenue ? r.revenue : '', Margin: r.hasRevenue ? r.margin : '',
+      MarginPct: r.hasRevenue && r.marginPct !== null ? r.marginPct.toFixed(1) + '%' : '',
+      CostToRevenueRatio: r.costRatio !== null ? r.costRatio.toFixed(2) : '',
+      RevenuePerHead: r.revenuePerHead !== null ? r.revenuePerHead : '',
+      Note: r.mapping.note || ''
+    }));
+    chartHrCostPnlPrev = renderCostPerfInto(rowsPrev, 'hrCostPerfTableWrapPrev', 'hrCostPnlChartWrapPrev', 'chartHrCostPnlPrev', chartHrCostPnlPrev);
+  } else if (prevSectionEl) {
+    prevSectionEl.style.display = 'none';
+  }
+
+  function prevPeriod_hasData(){
+    return rawHrCostRows.some(dept => sumCostForQuarter(dept.months, prevQ, prevFy).monthsFound > 0);
+  }
+}
+
+function renderHr(rows){
+  const ACTIVE_STATUSES = ['Working', 'Benched', 'Resigned', 'PIP'];
+  const activeRows = rows.filter(r => ACTIVE_STATUSES.includes((r["EmployeeStatus"] || "").trim()));
+
+  const byStatus = {};
+  const byDept = {};
+  rows.forEach(r => {
+    const status = (r["EmployeeStatus"] || "Unknown").trim();
+    byStatus[status] = (byStatus[status] || 0) + 1;
+  });
+  activeRows.forEach(r => {
+    const dept = (r["Department"] || "Unassigned").trim() || "Unassigned";
+    byDept[dept] = (byDept[dept] || 0) + 1;
+  });
+
+  const working = byStatus["Working"] || 0;
+  const benched = byStatus["Benched"] || 0;
+  const resigned = byStatus["Resigned"] || 0;
+  const pip = byStatus["PIP"] || 0;
+  const total = working + benched + resigned + pip; // excludes Inactive, per CEO's requested definition
+
+  document.getElementById('kpiHrTotal').textContent = total.toLocaleString();
+  document.getElementById('kpiHrWorking').textContent = working.toLocaleString();
+  document.getElementById('kpiHrWorkingPct').textContent = total > 0 ? (working/total*100).toFixed(0) + '%' : '0%';
+  document.getElementById('kpiHrBenched').textContent = benched.toLocaleString();
+  document.getElementById('kpiHrResigned').textContent = resigned.toLocaleString();
+  document.getElementById('kpiHrPip').textContent = pip.toLocaleString();
+
+  // ---- Chart: headcount by department ----
+  const depts = Object.keys(byDept).sort((a,b) => byDept[b] - byDept[a]);
+  const deptVals = depts.map(d => byDept[d]);
+  lastHrDeptRows = depts.map((d,i) => ({ Department: d, Headcount: deptVals[i] }));
+
+  document.getElementById('hrDeptChartWrap').style.height = Math.max(220, depts.length * 26 + 50) + 'px';
+  const ctx = document.getElementById('chartHrDept').getContext('2d');
+  if (chartHrDept) chartHrDept.destroy();
+  chartHrDept = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: depts,
+      datasets: [{ label: 'Headcount', data: deptVals, backgroundColor: (c) => barGradient(c, '#8FB8E8', '#3355DD'), borderRadius: 5, maxBarThickness: 16, datalabels: datalabelConfig(false, '#3355DD', true) }]
+    },
+    options: chartOptions(true, 'count')
+  });
+
+  // ---- Table: currently benched ----
+  const benchedRows = rows.filter(r => (r["EmployeeStatus"]||"").trim() === "Benched")
+    .sort((a,b) => new Date(b["BenchDate"]||0) - new Date(a["BenchDate"]||0));
+  lastHrBenchedRows = benchedRows.map(r => ({ Name: r["Name"], Department: r["Department"], BenchDate: r["BenchDate"], BenchEndDate: r["BenchEndDate"], TeamLead: r["TeamLead"] }));
+
+  let benchedHtml = `<table class="data-table"><thead><tr><th>Name</th><th>Department</th><th>Bench Date</th><th>Bench End</th><th>Team Lead</th></tr></thead><tbody>`;
+  benchedRows.forEach(r => {
+    benchedHtml += `<tr><td>${r["Name"]||''}</td><td>${r["Department"]||''}</td><td>${r["BenchDate"]||'—'}</td><td>${r["BenchEndDate"]||'—'}</td><td>${r["TeamLead"]||''}</td></tr>`;
+  });
+  if (benchedRows.length === 0) benchedHtml += `<tr><td colspan="5" style="text-align:center; color:var(--muted);">No one currently benched</td></tr>`;
+  benchedHtml += `</tbody></table>`;
+  document.getElementById('hrBenchedTableWrap').innerHTML = benchedHtml;
+
+  // ---- Table: recent resignations (last 90 days) ----
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - 90*86400000);
+  const resignedRows = rows.filter(r => {
+    const d = r["ResignStartDate"] ? new Date(r["ResignStartDate"]) : null;
+    return d && d >= cutoff;
+  }).sort((a,b) => new Date(b["ResignStartDate"]) - new Date(a["ResignStartDate"]));
+  lastHrResignedRows = resignedRows.map(r => ({ Name: r["Name"], Department: r["Department"], ResignStartDate: r["ResignStartDate"], ResignEndDate: r["ResignEndDate"], TeamLead: r["TeamLead"] }));
+
+  let resignedHtml = `<table class="data-table"><thead><tr><th>Name</th><th>Department</th><th>Resign Start</th><th>Last Day</th><th>Team Lead</th></tr></thead><tbody>`;
+  resignedRows.forEach(r => {
+    resignedHtml += `<tr><td>${r["Name"]||''}</td><td>${r["Department"]||''}</td><td>${r["ResignStartDate"]||'—'}</td><td>${r["ResignEndDate"]||'—'}</td><td>${r["TeamLead"]||''}</td></tr>`;
+  });
+  if (resignedRows.length === 0) resignedHtml += `<tr><td colspan="5" style="text-align:center; color:var(--muted);">No resignations in the last 90 days</td></tr>`;
+  resignedHtml += `</tbody></table>`;
+  document.getElementById('hrResignedTableWrap').innerHTML = resignedHtml;
+}
+
+// ---------- FY26-27 Goal — VP-wise bifurcation ----------
+async function loadVpTargets(){
+  if (!VP_TARGETS_CSV) { tryRenderGoals(); return; }
+  try {
+    rawVpTargetRows = await fetchCsv(VP_TARGETS_CSV);
+  } catch (err) {
+    console.error('VP targets fetch failed:', err);
+  }
+  tryRenderGoals();
+}
+
+function tryRenderGoals(){
+  if (rawHrRows.length && rawBookingRows.length) renderGoals();
+}
+
+function isVpDesignation(designation){
+  return /vice president|\bvp\b/i.test(designation || '');
+}
+
+function normNameKey(s){ return (s||'').trim().toLowerCase(); }
+
+// Canonical short delivery-head name -> their exact HR full name, needed
+// because our canonical names (Gagan, Swati, Hardeep, Nishant...) don't
+// always match the literal HR record name.
+const CANONICAL_HEAD_FULLNAME = {
+  'Karan Bhai': 'Karan Bhai', 'Gagan': 'Gagandeep Singh', 'Karan Chopra': 'Karan Chopra',
+  'Swati': 'Swati Rana', 'Danesh': 'Danesh Dinshaw Chothia', 'Deepak': 'Deepak Singh Sharma',
+  'Nikhil': 'Nikhil Uppal', 'Hardeep': 'Hardeep Singh', 'Devender': 'Devender Junas',
+  'Nishant': 'Nishant Mitra', 'Vivek': 'Vivek Aggarwal'
+};
+
+function walkUpToVp(hrByKey, fullName, maxHops){
+  let rec = hrByKey[normNameKey(fullName)];
+  let hops = 0;
+  while (rec && hops < (maxHops || 8)) {
+    if (isVpDesignation(rec.Designation)) return rec.Name;
+    const nextName = (rec.TeamLead || '').trim();
+    if (!nextName) return null;
+    rec = hrByKey[normNameKey(nextName)];
+    hops++;
+  }
+  return (rec && isVpDesignation(rec.Designation)) ? rec.Name : null;
+}
+
+function renderGoals(){
+  // ---- Build HR lookup indexes ----
+  const NON_REVENUE_VP_DEPARTMENTS = ['HR', 'IT & DevOps', 'Finance', 'Legal', 'Admin', 'Management'];
+  const REVENUE_DEPARTMENTS = new Set(['Sales', 'DeFI', 'CeFI', 'Blockchain', 'PlaySphere – Gaming & Metaverse, UI/UX', 'Helium Wars', 'ASB', 'AI', 'Instanodes', 'Marketing as a Service', 'Growth', 'Govt. & Wing (EduBlock Pro)', 'Technology & Digital Operations']);
+  // HR's Department column labels every sales rep by their VP's sub-team, e.g.
+  // "Sales - Gaurav Sahni", "Sales - Karan Bhai" — never the bare word "Sales".
+  // Match on the "Sales" prefix rather than exact equality, or every rep in
+  // every VP's team fails this check and their bookings never resolve.
+  function isSalesDept(dept){ return /^sales\b/i.test((dept||'').trim()); }
+  function isRevenueDept(dept){
+    const d = (dept||'').trim();
+    return isSalesDept(d) || REVENUE_DEPARTMENTS.has(d);
+  }
+
+  const hrByFullName = {};
+  const salesFirstNameIndex = {};
+  const salesFullNameIndex = {}; // exact full name, scoped to any Sales sub-team — avoids cross-department name collision
+  rawHrRows.forEach(r => {
+    const name = (r.Name || '').trim();
+    if (!name) return;
+    const key = normNameKey(name);
+    const existing = hrByFullName[key];
+    // Multiple different people can share the same full name in this dataset
+    // (e.g. two "Gagandeep Singh"s, two "Amandeep Kaur"s). When that happens,
+    // prefer whichever record is VP-designated, then whichever is on the
+    // revenue side (Sales/Delivery) over a support function (HR/IT/Finance).
+    if (!existing
+        || (isVpDesignation(r.Designation) && !isVpDesignation(existing.Designation))
+        || (isRevenueDept(r.Department) && !isRevenueDept(existing.Department))) {
+      hrByFullName[key] = r;
+    }
+    if (isSalesDept(r.Department)) {
+      const first = name.split(/\s+/)[0].toLowerCase();
+      if (!salesFirstNameIndex[first]) salesFirstNameIndex[first] = name;
+      salesFullNameIndex[key] = r;
+    }
+  });
+
+  // Explicit overrides for known name collisions in the HR data — guarantees
+  // the correct person by EmployeeCode regardless of any other heuristic.
+  // Add more entries here as additional duplicates are found.
+  // Two separate override maps because the two indexes get hit by different lookups:
+  // FULL_NAME covers Booking rows that record someone's full name; FIRST_NAME covers
+  // rows that record just a first name (e.g. Pipeline's LeadOwner often does), which
+  // otherwise resolves via whichever same-first-name person happened to be encountered
+  // first in the raw HR sheet order — silently wrong when there's more than one.
+  const KNOWN_NAME_OVERRIDE_EMPLOYEE_CODES = { 'arun muwal': 'ATR1169' };
+  const KNOWN_FIRST_NAME_OVERRIDE_EMPLOYEE_CODES = { 'arun': 'ATR1169' };
+  // Names known to be ambiguous across multiple different people in HR — reserved for
+  // cases confirmed to need forcing to "Not Yet Mapped" rather than a guessed VP. Empty
+  // for now; add entries here once a specific EmployeeCode collision is confirmed.
+  const KNOWN_AMBIGUOUS_NAMES = {};
+
+  Object.entries(KNOWN_NAME_OVERRIDE_EMPLOYEE_CODES).forEach(([nameKey, code]) => {
+    const correct = rawHrRows.find(r => (r.EmployeeCode || '').trim() === code);
+    if (correct) {
+      hrByFullName[nameKey] = correct;
+      if (isSalesDept(correct.Department)) salesFullNameIndex[nameKey] = correct;
+    } else {
+      console.warn('[Goal] Name override FAILED — no HR row found with EmployeeCode', code, 'for', nameKey);
+    }
+  });
+  Object.entries(KNOWN_FIRST_NAME_OVERRIDE_EMPLOYEE_CODES).forEach(([firstKey, code]) => {
+    const correct = rawHrRows.find(r => (r.EmployeeCode || '').trim() === code);
+    if (correct) salesFirstNameIndex[firstKey] = correct.Name;
+    else console.warn('[Goal] First-name override FAILED — no HR row found with EmployeeCode', code, 'for', firstKey);
+  });
+
+  // Standalone VP-equivalent entities: people who run their own sales pod but don't (or
+  // can't yet be confirmed to) resolve through the normal HR TeamLead chain. Booking/
+  // Pipeline rows attributed to these literal names become their OWN VP bar directly,
+  // rather than folding into another VP or sitting in "Not Yet Mapped". Both the bare
+  // first name and the full name are mapped, in case the two source sheets record it
+  // differently (as happened with Daljinder).
+  const STANDALONE_VP_NAMES = { 'daljinder': 'Daljinder', 'nitin': 'Nitin Sokhey', 'nitin sokhey': 'Nitin Sokhey' };
+
+  function resolveSalesRepIdentity(repName){
+    const key = normNameKey(repName);
+    if (KNOWN_AMBIGUOUS_NAMES[key]) return { canonicalName: repName, vp: null, ambiguousNote: KNOWN_AMBIGUOUS_NAMES[key] };
+    const firstKey = key.split(/\s+/)[0];
+    // Prefer a match resolved WITHIN the Sales org (exact full-name, then first-name)
+    // over a generic company-wide full-name match. A bare name like "Daljinder" or
+    // "Arun" can accidentally collide with an unrelated employee elsewhere in HR who
+    // happens to share the same literal Name field or first name — without this
+    // ordering, that accidental collision silently wins over the correct sales rep.
+    let rec = salesFullNameIndex[key];
+    if (!rec && salesFirstNameIndex[firstKey]) rec = hrByFullName[normNameKey(salesFirstNameIndex[firstKey])];
+    if (!rec) rec = hrByFullName[key];
+    const canonicalName = rec ? rec.Name : (salesFirstNameIndex[firstKey] || repName);
+    return { canonicalName, vp: walkUpToVp(hrByFullName, canonicalName) };
+  }
+  function resolveVpForDeliveryHead(canonicalName){
+    // Every entry in CANONICAL_DELIVERY_HEADS is, by definition, the head of their own
+    // vertical for this rollup — they don't need to satisfy the isVpDesignation() regex.
+    // Walking further up the chain looking for a literal "VP"/"Vice President" title was
+    // the bug: several heads carry titles like "Delivery Manager" or "Head of Neev Labs"
+    // that never match, and their own chain leads to a CEO/CTO title that doesn't match
+    // either — so resolution failed and their revenue fell into "Not Yet Mapped" even
+    // though they're exactly the entity this chart is built to show.
+    return CANONICAL_HEAD_FULLNAME[canonicalName] || canonicalName;
+  }
+
+  // ---- Roll up Achieved + Pipeline per VP, only for FY 2026-2027 ----
+  const goalFyRows = rawBookingRows.filter(r => (r["FY"] || "").trim() === '2026-2027');
+  const vpData = {}; // vpName -> { achieved, pipeline, members: { canonicalName: {achieved, pipeline, kind} } }
+  function ensureVp(vp){ if (!vpData[vp]) vpData[vp] = { achieved: 0, pipeline: 0, members: {} }; }
+  function addMember(vp, name, achievedDelta, pipelineDelta, kind){
+    ensureVp(vp);
+    if (!vpData[vp].members[name]) vpData[vp].members[name] = { achieved: 0, pipeline: 0, kind };
+    vpData[vp].members[name].achieved += achievedDelta;
+    vpData[vp].members[name].pipeline += pipelineDelta;
+    vpData[vp].achieved += achievedDelta;
+    vpData[vp].pipeline += pipelineDelta;
+  }
+
+  // True company-wide totals for FY 2026-2027 — independent of whether a
+  // person's chain resolves to an identified VP, so the top KPI always
+  // matches the Sales tab's own numbers rather than silently undercounting.
+  let totalCompanyBooking = 0, totalCompanyReceipt = 0, unmappedBooking = 0, unmappedReceipt = 0;
+
+  // Every rupee that fails to resolve to a VP is tracked here by whoever it was
+  // attributed to and why — this is what makes a VP showing $0 Achieved (despite
+  // having real bookings/receipts) diagnosable instead of silently invisible.
+  // Usual causes: the rep/head's name here doesn't exactly match their HR "Name"
+  // (typo, nickname, missing middle name), or their reporting chain's TeamLead
+  // field is blank/broken/circular before it reaches a VP-designated person.
+  const unmappedByName = {};
+  function trackUnmapped(name, value, kind, note){
+    const key = (name || '').trim() || '(blank name)';
+    if (!unmappedByName[key]) unmappedByName[key] = { value: 0, kinds: new Set(), note: null };
+    unmappedByName[key].value += value;
+    unmappedByName[key].kinds.add(kind);
+    if (note) unmappedByName[key].note = note;
+  }
+
+  goalFyRows.forEach(row => {
+    const sp = (row["Sales Person"] || "").trim();
+    if (sp) {
+      const booking = parseNum(row["Booking"]);
+      totalCompanyBooking += booking;
+      const standaloneVp = STANDALONE_VP_NAMES[sp.toLowerCase()];
+      if (standaloneVp) {
+        if (booking) addMember(standaloneVp, standaloneVp, booking, 0, 'sales');
+      } else {
+        const { canonicalName, vp, ambiguousNote } = resolveSalesRepIdentity(sp);
+        if (vp && booking) addMember(vp, canonicalName, booking, 0, 'sales');
+        else if (booking) { unmappedBooking += booking; trackUnmapped(canonicalName || sp, booking, 'Booking', ambiguousNote); }
+      }
+    }
+    const owner = canonicalDeliveryHead(row["Project Owner"]);
+    if (owner) {
+      const receipt = parseNum(row["Receipt Amount"]);
+      totalCompanyReceipt += receipt;
+      const vp = resolveVpForDeliveryHead(owner);
+      if (vp && receipt) addMember(vp, owner, receipt, 0, 'delivery');
+      else if (receipt) { unmappedReceipt += receipt; trackUnmapped(owner, receipt, 'Receipt'); }
+    }
+  });
+  let totalCompanyPipeline = 0, unmappedPipeline = 0;
+  rawPipelineRows.forEach(row => {
+    const lo = (row["LeadOwner"] || "").trim();
+    if (!lo) return;
+    const val = parseNum(row["OrderValue"]);
+    totalCompanyPipeline += val;
+    const standaloneVp = STANDALONE_VP_NAMES[lo.toLowerCase()];
+    if (standaloneVp) {
+      if (val) addMember(standaloneVp, standaloneVp, 0, val, 'sales');
+      return;
+    }
+    const { canonicalName, vp, ambiguousNote } = resolveSalesRepIdentity(lo);
+    if (vp && val) addMember(vp, canonicalName, 0, val, 'sales');
+    else if (val) { unmappedPipeline += val; trackUnmapped(canonicalName || lo, val, 'Pipeline', ambiguousNote); }
+  });
+
+  const totalAchievedCompanyWide = totalCompanyBooking + totalCompanyReceipt;
+  const totalUnmapped = unmappedBooking + unmappedReceipt + unmappedPipeline;
+  renderGoalUnmappedSection(unmappedByName, totalUnmapped);
+
+  // ---- Revenue matched to the cost sheet's own period(s) ----
+  // Computed independently of the top-nav Quarter/FY filter, using the same resolution
+  // helpers above, so the Department P&L table always compares like-for-like periods.
+  // Also computes the PRIOR quarter the same way, for the quarter-over-quarter view.
+  function computePeriodRevenue(periodQuarter, periodFy){
+    const result = { receiptByOwner: {}, vpAchieved: {}, literalSalesPerson: {} };
+    if (!periodQuarter) return result;
+    const periodRows = rawBookingRows.filter(r => {
+      const qTok = (r["Quarter"] || "").trim().split(" ")[0];
+      const fy = (r["FY"] || "").trim();
+      return qTok === periodQuarter && fy === periodFy;
+    });
+    periodRows.forEach(row => {
+      const owner = canonicalDeliveryHead(row["Project Owner"]);
+      const receipt = parseNum(row["Receipt Amount"]);
+      if (owner && receipt) {
+        result.receiptByOwner[owner] = (result.receiptByOwner[owner] || 0) + receipt;
+        const vp = resolveVpForDeliveryHead(owner);
+        if (vp) result.vpAchieved[vp] = (result.vpAchieved[vp] || 0) + receipt;
+      }
+      const spLiteral = (row["Sales Person"] || "").trim();
+      const booking = parseNum(row["Booking"]);
+      if (spLiteral && booking) {
+        result.literalSalesPerson[spLiteral] = (result.literalSalesPerson[spLiteral] || 0) + booking;
+        const { vp } = resolveSalesRepIdentity(spLiteral);
+        if (vp) result.vpAchieved[vp] = (result.vpAchieved[vp] || 0) + booking;
+      }
+    });
+    return result;
+  }
+
+  const costPeriod = (rawHrCostRows.length && rawHrCostRows[0].months.length)
+    ? monthLabelToQuarterFy(rawHrCostRows[0].months[rawHrCostRows[0].months.length - 1].label)
+    : null;
+  const prevPeriod = costPeriod ? prevQuarterFy(costPeriod.quarter, costPeriod.fy) : null;
+
+  const curRev = computePeriodRevenue(costPeriod && costPeriod.quarter, costPeriod && costPeriod.fy);
+  lastCostPeriodReceiptByOwner = curRev.receiptByOwner;
+  lastCostPeriodVpAchieved = curRev.vpAchieved;
+  lastCostPeriodLiteralSalesPerson = curRev.literalSalesPerson;
+  lastCostPeriodQuarter = costPeriod ? costPeriod.quarter : '';
+  lastCostPeriodFy = costPeriod ? costPeriod.fy : '';
+  lastCostPeriodLabel = costPeriod ? `${costPeriod.quarter} FY${costPeriod.fy}` : '';
+
+  const prevRev = computePeriodRevenue(prevPeriod && prevPeriod.quarter, prevPeriod && prevPeriod.fy);
+  lastCostPeriodReceiptByOwnerPrev = prevRev.receiptByOwner;
+  lastCostPeriodVpAchievedPrev = prevRev.vpAchieved;
+  lastCostPeriodLiteralSalesPersonPrev = prevRev.literalSalesPerson;
+  lastCostPeriodQuarterPrev = prevPeriod ? prevPeriod.quarter : '';
+  lastCostPeriodFyPrev = prevPeriod ? prevPeriod.fy : '';
+  lastCostPeriodLabelPrev = prevPeriod ? `${prevPeriod.quarter} FY${prevPeriod.fy}` : '';
+
+  // ---- Targets: from VP_Targets sheet, defaulting to 0 if not configured ----
+  const targetByVp = {};
+  rawVpTargetRows.forEach(r => {
+    const name = (r["VPName"] || "").trim();
+    const cr = parseNum(r["TargetCr"]);
+    if (name) targetByVp[name] = cr;
+  });
+
+  // ---- Union of VPs from rollup + configured targets, sorted by target desc ----
+  const allVps = Array.from(new Set([...Object.keys(vpData), ...Object.keys(targetByVp)]))
+    .filter(vp => {
+      const rec = hrByFullName[normNameKey(vp)];
+      return !rec || !NON_REVENUE_VP_DEPARTMENTS.includes((rec.Department || '').trim());
+    });
+  allVps.sort((a,b) => (targetByVp[b]||0) - (targetByVp[a]||0));
+
+  const crToUsd = (cr) => (cr * 10000000) / exchangeRate; // ₹1 Cr = 1,00,00,000; convert to this app's internal USD unit
+  const targetVals = allVps.map(v => crToUsd(targetByVp[v] || 0));
+  const achievedVals = allVps.map(v => (vpData[v] ? vpData[v].achieved : 0));
+  // "Pipeline" means different things by VP type: for Sales VPs it's the CRM pipeline
+  // (open opportunities); delivery VPs don't have CRM opportunities at all, so that's
+  // always $0 for them — the forward-looking equivalent on the delivery side is EWMS
+  // Pending (payments expected but not yet received) for their team's verticals.
+  const pipelineVals = allVps.map(v => {
+    const data = vpData[v];
+    if (!data) return 0;
+    const memberEntries = Object.entries(data.members);
+    const hasDelivery = memberEntries.some(([, m]) => m.kind === 'delivery');
+    if (hasDelivery) {
+      return memberEntries.reduce((sum, [name, m]) => sum + (m.kind === 'delivery' && lastEwmsByHead[name] ? lastEwmsByHead[name].pending : 0), 0);
+    }
+    return data.pipeline;
+  });
+  lastGoalVpRows = allVps.map((v,i) => ({ VP: v, TargetCr: targetByVp[v] || 0, Achieved: achievedVals[i], Pipeline: pipelineVals[i] }));
+
+  // ---- Top KPIs ----
+  const totalGoalUsd = TOP_LINE_GOAL_INR / exchangeRate;
+  const totalAchieved = totalCompanyReceipt; // Achieved = Total Receipts collected in FY26-27, per CEO's definition
+  // Use the true company-wide pipeline total (mapped + unmapped) here so this tile always
+  // agrees with the Sales tab's own Pipeline KPI, since this tile links straight to it.
+  // The VP-by-VP chart below still only plots the portion that resolved to a VP.
+  const totalPipeline = totalCompanyPipeline;
+  const deliveryProjectionUsd = Object.values(lastEwmsByHead).reduce((s,h) => s + (h.pending || 0), 0);
+
+  document.getElementById('kpiGoalTarget').textContent = fmtCurrencyShort(totalGoalUsd);
+  document.getElementById('kpiGoalAchieved').textContent = fmtCurrencyShort(totalAchieved);
+  document.getElementById('kpiGoalAttainment').textContent = (totalGoalUsd > 0 ? (totalAchieved/totalGoalUsd*100).toFixed(1) + '%' : '0%')
+    + (unmappedReceipt > 0 ? ` of goal · ${fmtCurrencyShort(unmappedReceipt)} in receipts not yet mapped to a VP` : ' of goal');
+  document.getElementById('kpiGoalPipeline').textContent = fmtCurrencyShort(totalPipeline);
+  document.getElementById('kpiGoalPipelineSub').textContent = 'Open opportunities, sales team only — click to view →'
+    + (unmappedPipeline > 0 ? ` (${fmtCurrencyShort(unmappedPipeline)} not yet mapped to a VP in the chart below)` : '');
+  document.getElementById('kpiGoalDeliveryProjection').textContent = fmtCurrencyShort(deliveryProjectionUsd);
+
+  // ---- Chart ----
+  document.getElementById('goalVpChartWrap').style.height = Math.max(220, allVps.length * 40 + 50) + 'px';
+  const ctx = document.getElementById('chartGoalVp').getContext('2d');
+  if (chartGoalVp) chartGoalVp.destroy();
+  const opts = chartOptions(true, 'money');
+  opts.onClick = (evt, elements) => {
+    if (!elements.length) return;
+    const idx = elements[0].index;
+    selectedGoalVp = allVps[idx];
+    renderGoalDrilldown(vpData, selectedGoalVp);
+  };
+  chartGoalVp = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: allVps,
+      datasets: [
+        { label: 'Achieved', data: achievedVals, backgroundColor: (c) => barGradient(c, '#A8E6C3', '#1E824C'), borderRadius: 5, maxBarThickness: 16, datalabels: datalabelConfig(false, '#1E824C') },
+        { label: 'Pipeline', data: pipelineVals, backgroundColor: (c) => barGradient(c, '#F5B7B1', '#C0392B'), borderRadius: 5, maxBarThickness: 14, datalabels: datalabelConfig(false, '#C0392B') }
+      ]
+    },
+    options: opts
+  });
+
+  if (selectedGoalVp && vpData[selectedGoalVp]) renderGoalDrilldown(vpData, selectedGoalVp);
+
+  lastVpAchievedByName = {};
+  allVps.forEach(v => { lastVpAchievedByName[v] = (vpData[v] ? vpData[v].achieved : 0); });
+  tryRenderHrCostPerf();
+  renderVpLeaderboard();
+}
+
+// ---------- VP Leaderboard (mobile-style cards, reads the same lastGoalVpRows the FY26-27 Goal tab computes) ----------
+let chartVpLeaderboard;
+let vpLeaderboardSort = 'combined';
+const SALES_VP_NAMES = new Set(['Gaurav Sahni', 'Daljinder', 'Nitin Sokhey']);
+
+function setVpLeaderboardSort(key, btnEl){
+  vpLeaderboardSort = key;
+  document.querySelectorAll('.lb-toggle button').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  renderVpLeaderboard();
+}
+
+function pctColor(p){ return p === null ? '#6b7280' : p >= 75 ? '#166534' : p >= 40 ? '#92400e' : '#991b1b'; }
+
+function renderVpLeaderboard(){
+  const listEl = document.getElementById('vpLeaderboardList');
+  if (!listEl || !lastGoalVpRows.length) return;
+
+  const rows = lastGoalVpRows.map(r => {
+    const goalUsd = r.TargetCr ? (r.TargetCr * 10000000) / exchangeRate : 0;
+    const hasGoal = goalUsd > 0;
+    const achieved = r.Achieved || 0;
+    const pipeline = r.Pipeline || 0;
+    return { vp: r.VP, goalUsd, hasGoal, achieved, pipeline, pct: hasGoal ? (achieved / goalUsd * 100) : null };
+  });
+
+  const sorted = [...rows].sort((a,b) => {
+    if (vpLeaderboardSort === 'achieved') return b.achieved - a.achieved;
+    if (vpLeaderboardSort === 'pipeline') return b.pipeline - a.pipeline;
+    const aScore = a.hasGoal ? a.pct : -1, bScore = b.hasGoal ? b.pct : -1;
+    return bScore !== aScore ? bScore - aScore : b.achieved - a.achieved;
+  });
+
+  listEl.innerHTML = sorted.map((v,i) => {
+    const rp = v.hasGoal ? Math.min(v.achieved / v.goalUsd * 100, 100) : 0;
+    const gp = v.hasGoal ? Math.min(v.pipeline / v.goalUsd * 100, 100 - rp) : 0;
+    const line = SALES_VP_NAMES.has(v.vp) ? 'Sales' : (departmentStringFor(v.vp) || '');
+    const vpEscaped = v.vp.replace(/'/g, "\\'");
+    return `<div class="lb-card">
+      <div class="lb-head" onclick="jumpToGoalDrilldown('${vpEscaped}')">
+        <div class="rank ${i<3?'r'+(i+1):''}">${i+1}</div>
+        <div><div class="lb-name">${v.vp}</div><div class="lb-line">${line}</div></div>
+        <div class="lb-pct" style="color:${pctColor(v.pct)}">${v.hasGoal ? v.pct.toFixed(0)+'%' : '—'}<small>OF GOAL</small></div>
+      </div>
+      <div class="nums">
+        <div class="num rec"><div class="nl">Achieved</div><div class="nv">${fmtCurrencyShort(v.achieved)}</div></div>
+        <div class="num gro"><div class="nl">Pipeline</div><div class="nv">${fmtCurrencyShort(v.pipeline)}</div></div>
+      </div>
+      <div class="mini-bar"><div class="seg-r" style="width:${rp}%"></div><div class="seg-g" style="width:${gp}%"></div></div>
+      <div class="lb-foot"><span>Achieved ${fmtCurrencyShort(v.achieved)}</span><span>${v.hasGoal ? 'Goal ' + fmtCurrencyShort(v.goalUsd) : '<span class="tagline nomap">GOAL NOT SET</span>'}</span></div>
+    </div>`;
+  }).join('');
+
+  const chartWrapEl = document.getElementById('vpLbChartWrap');
+  if (chartWrapEl) {
+    chartWrapEl.style.height = Math.max(220, sorted.length * 36 + 50) + 'px';
+    const ctx = document.getElementById('chartVpLeaderboard').getContext('2d');
+    if (chartVpLeaderboard) chartVpLeaderboard.destroy();
+    chartVpLeaderboard = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: sorted.map(v => v.vp),
+        datasets: [
+          { label: 'Achieved', data: sorted.map(v => v.achieved), backgroundColor: (c) => barGradient(c, '#A8E6C3', '#16a34a'), borderRadius: 5, maxBarThickness: 16 },
+          { label: 'Pipeline', data: sorted.map(v => v.pipeline), backgroundColor: (c) => barGradient(c, '#93c5fd', '#2563eb'), borderRadius: 5, maxBarThickness: 16 }
+        ]
+      },
+      options: chartOptions(true, 'money')
+    });
+  }
+
+  const anyGoalsSet = rows.some(r => r.hasGoal);
+  const tag = document.getElementById('goalsSetTag');
+  if (tag) tag.style.display = anyGoalsSet ? 'inline-block' : 'none';
+
+  document.getElementById('vpLbTableBody').innerHTML = sorted.map(v => {
+    const gap = v.hasGoal ? (v.goalUsd - v.achieved) : null;
+    return `<tr><td><b>${v.vp}</b></td>
+      <td>${v.hasGoal ? fmtCurrencyShort(v.goalUsd) : '<span class="tagline nomap">NOT SET</span>'}</td>
+      <td>${fmtCurrencyShort(v.achieved)}</td>
+      <td>${fmtCurrencyShort(v.pipeline)}</td>
+      <td style="color:#991b1b">${gap !== null ? fmtCurrencyShort(gap) : '—'}</td>
+      <td><b style="color:${pctColor(v.pct)}">${v.hasGoal ? v.pct.toFixed(0) + '%' : '—'}</b></td></tr>`;
+  }).join('');
+}
+
+// Clicking a leaderboard card jumps to the full FY26-27 Goal tab with that VP's drilldown pre-selected.
+function jumpToGoalDrilldown(vpName){
+  selectedGoalVp = vpName;
+  switchDashboard('goal');
+  tryRenderGoals();
+  setTimeout(() => document.getElementById('goalDrilldownTitle').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+}
+
+
+function renderGoalUnmappedSection(unmappedByName, totalUnmapped){
+  const section = document.getElementById('goalUnmappedSection');
+  const wrap = document.getElementById('goalUnmappedTableWrap');
+  if (!section || !wrap) return;
+
+  const entries = Object.entries(unmappedByName).sort((a,b) => b[1].value - a[1].value);
+  if (!entries.length || totalUnmapped <= 0) {
+    section.style.display = 'none';
+    lastGoalUnmappedRows = [];
+    return;
+  }
+  section.style.display = 'block';
+  lastGoalUnmappedRows = entries.map(([name, d]) => ({ Name: name, Source: Array.from(d.kinds).join(' + '), Value: d.value, Note: d.note || '' }));
+
+  let html = `<table class="data-table"><thead><tr><th>Name (as it appears in the source sheet)</th><th>Source</th><th>Value</th></tr></thead><tbody>`;
+  entries.forEach(([name, d]) => {
+    const noteHtml = d.note ? `<br><span style="font-size:11px; color:var(--muted); font-weight:400;">${d.note}</span>` : '';
+    html += `<tr><td>${name}${noteHtml}</td><td>${Array.from(d.kinds).join(' + ')}</td><td>${fmtCurrencyFull(d.value)}</td></tr>`;
+  });
+  html += `<tr class="total-row"><td>Total unmapped</td><td></td><td>${fmtCurrencyFull(totalUnmapped)}</td></tr>`;
+  html += `</tbody></table>`;
+  wrap.innerHTML = html;
+}
+
+function renderGoalDrilldown(vpData, vpName){
+  document.getElementById('goalDrilldownTitle').textContent = `Team Breakdown — ${vpName}`;
+  const data = vpData[vpName];
+  const wrap = document.getElementById('goalDrilldownTableWrap');
+  if (!data || !Object.keys(data.members).length) {
+    lastGoalDrilldownRows = [];
+    wrap.innerHTML = `<div class="placeholder-card">No individual bookings, receipts, or pipeline found for ${vpName}'s team in FY 2026-2027 yet.</div>`;
+    return;
+  }
+  const members = Object.entries(data.members).map(([name, m]) => ({ name, ...m })).sort((a,b) => (b.achieved+b.pipeline) - (a.achieved+a.pipeline));
+  const ewmsFor = (m) => m.kind === 'delivery' ? (lastEwmsByHead[m.name] || { received: 0, pending: 0 }) : null;
+  lastGoalDrilldownRows = members.map(m => {
+    const e = ewmsFor(m);
+    return { Name: m.name, Type: m.kind, Achieved: m.achieved, Pipeline: m.pipeline, EWMS_Received: e ? e.received : '', EWMS_Pending: e ? e.pending : '' };
+  });
+
+  let totalEwmsReceived = 0, totalEwmsPending = 0;
+  let html = `<table class="data-table"><thead><tr><th>Name</th><th>Type</th><th>Achieved</th><th>Pipeline</th><th>EWMS Received</th><th>EWMS Pending</th></tr></thead><tbody>`;
+  members.forEach(m => {
+    const e = ewmsFor(m);
+    const receivedCell = e ? fmtCurrencyFull(e.received) : '—';
+    const pendingCell = e ? fmtCurrencyFull(e.pending) : '—';
+    if (e) { totalEwmsReceived += e.received; totalEwmsPending += e.pending; }
+    html += `<tr><td>${m.name}</td><td>${m.kind === 'sales' ? 'Sales' : 'Delivery'}</td><td>${fmtCurrencyFull(m.achieved)}</td><td>${fmtCurrencyFull(m.pipeline)}</td><td>${receivedCell}</td><td>${pendingCell}</td></tr>`;
+  });
+  html += `<tr class="total-row"><td>Total</td><td></td><td>${fmtCurrencyFull(data.achieved)}</td><td>${fmtCurrencyFull(data.pipeline)}</td><td>${fmtCurrencyFull(totalEwmsReceived)}</td><td>${fmtCurrencyFull(totalEwmsPending)}</td></tr>`;
+  html += `</tbody></table>`;
+  wrap.innerHTML = html;
+}
+
+// Final funnel taxonomy agreed with the Outbound team. Order matters — it
+// defines the cumulative funnel (reaching a later stage counts toward every
+// earlier one too, since a contact's status field only stores their current
+// stage, not full history). "Lost" is tracked separately, not part of this order.
+const LI_FUNNEL_ORDER = ['reachout', 'connection established', 'positive replies', 'meetings scheduled', 'lead generated', 'proposal sent', 'won'];
+const LI_STATUS_ALIASES = {
+  // New names (current)
+  'reachout': 'reachout',
+  'connection established': 'connection established',
+  'positive replies': 'positive replies',
+  'meetings scheduled': 'meetings scheduled',
+  'lead generated': 'lead generated',
+  'proposal sent': 'proposal sent',
+  'won': 'won',
+  'lost': 'lost',
+  // Legacy names, in case any older rows weren't bulk-updated
+  'sent': 'reachout',
+  'added': 'connection established',
+  'replied': 'positive replies',
+  'meeting scheduled (new)': 'meetings scheduled',
+  'meeting scheduled': 'meetings scheduled',
+  'qualified lead': 'lead generated',
+  'qualified': 'lead generated',
+  'denied': 'lost',
+  'proposal sent (new)': 'proposal sent',
+  'won (new)': 'won'
+};
+
+// BDM identity now comes from the new "Outreach Person" column; fall back
+// to the old "Linkedin_Request_Id" field for any sheet not yet updated.
+function getLiBdmName(row){
+  return (row["Outreach Person"] || row["Linkedin_Request_Id"] || "").trim();
+}
+
+function renderLinkedin(rows){
+  const byBdm = {};
+  const byIndustry = {};
+
+  // Dedupe by (Outreach Person + Client Name) first — Total Reachout should
+  // count each unique client once, not once per row, since the same client
+  // can appear on multiple rows as their status is updated over time. When
+  // duplicates exist, keep whichever row shows the furthest funnel progress.
+  const byClientKey = {};
+  rows.forEach(row => {
+    const bdm = getLiBdmName(row);
+    const client = (row["Client Name"] || "").trim();
+    if (!bdm) return;
+    const rawStatus = (row["Linkedin_Request_Status"] || "").trim().toLowerCase();
+    const stage = LI_STATUS_ALIASES[rawStatus] || '';
+    const stageIdx = stage === 'lost' ? -2 : LI_FUNNEL_ORDER.indexOf(stage); // -2 = lost, -1 = unrecognized/blank
+
+    // Rows without a Client Name can't be deduped meaningfully — count each on its own.
+    const key = bdm + '|' + (client ? client.toLowerCase() : '__row_' + Math.random());
+    if (!byClientKey[key] || stageIdx > byClientKey[key].stageIdx) {
+      byClientKey[key] = { bdm, stage, stageIdx, industry: (row["Industry"] || "").trim() };
+    }
+  });
+  const clientRecords = Object.values(byClientKey);
+
+  clientRecords.forEach(rec => {
+    const bdm = rec.bdm;
+    if (!byBdm[bdm]) byBdm[bdm] = { reachout: 0, funnel: LI_FUNNEL_ORDER.map(() => 0), lost: 0 };
+    byBdm[bdm].reachout++; // one unique client = one reachout
+
+    if (rec.stage === 'lost') {
+      byBdm[bdm].lost++;
+    } else {
+      // Count only toward the exact current stage — stages can be skipped
+      // in practice (e.g. straight from Positive Replies to Lead Generated
+      // with no Meeting Scheduled ever logged), so no forward-filling.
+      const idx = LI_FUNNEL_ORDER.indexOf(rec.stage);
+      if (idx > 0) byBdm[bdm].funnel[idx]++; // idx 0 (reachout) already counted above
+    }
+
+    if (rec.industry) byIndustry[rec.industry] = (byIndustry[rec.industry] || 0) + 1;
+  });
+
+  const totalReachouts = clientRecords.length;
+  const bdms = Object.keys(byBdm).sort((a,b) => byBdm[b].reachout - byBdm[a].reachout);
+  const sumStage = (i) => bdms.reduce((s,n) => s + byBdm[n].funnel[i], 0);
+  const totalMeetings = sumStage(LI_FUNNEL_ORDER.indexOf('meetings scheduled'));
+  const totalWon = sumStage(LI_FUNNEL_ORDER.indexOf('won'));
+
+  document.getElementById('kpiLiReachouts').textContent = totalReachouts.toLocaleString();
+  document.getElementById('kpiLiReplied').textContent = sumStage(LI_FUNNEL_ORDER.indexOf('positive replies')).toLocaleString();
+  document.getElementById('kpiLiQualified').textContent = totalWon.toLocaleString();
+  document.getElementById('kpiLiReplyRate').textContent = totalReachouts > 0 ? (sumStage(LI_FUNNEL_ORDER.indexOf('positive replies'))/totalReachouts*100).toFixed(1) + '%' : '0%';
+  document.getElementById('kpiLiQualifyRate').textContent = totalReachouts > 0 ? (totalWon/totalReachouts*100).toFixed(1) + '%' : '0%';
+
+  const totalMeetingsScheduled = sumStage(LI_FUNNEL_ORDER.indexOf('meetings scheduled'));
+  const totalLeadGen = sumStage(LI_FUNNEL_ORDER.indexOf('lead generated'));
+  const totalProposal = sumStage(LI_FUNNEL_ORDER.indexOf('proposal sent'));
+  document.getElementById('kpiLiMeetings').textContent = totalMeetingsScheduled.toLocaleString();
+  document.getElementById('kpiLiMeetingsRate').textContent = totalReachouts > 0 ? (totalMeetingsScheduled/totalReachouts*100).toFixed(1) + '%' : '0%';
+  document.getElementById('kpiLiLeadGen').textContent = totalLeadGen.toLocaleString();
+  document.getElementById('kpiLiLeadGenRate').textContent = totalReachouts > 0 ? (totalLeadGen/totalReachouts*100).toFixed(1) + '%' : '0%';
+  document.getElementById('kpiLiProposal').textContent = totalProposal.toLocaleString();
+  document.getElementById('kpiLiProposalRate').textContent = totalReachouts > 0 ? (totalProposal/totalReachouts*100).toFixed(1) + '%' : '0%';
+
+  // ---- Chart: Reachouts vs Won by BDM ----
+  const reachoutVals = bdms.map(n => byBdm[n].reachout);
+  const wonVals = bdms.map(n => byBdm[n].funnel[LI_FUNNEL_ORDER.indexOf('won')]);
+  lastLinkedinChartRows = bdms.map((n,i) => ({ BDM: n, Reachouts: reachoutVals[i], Won: wonVals[i] }));
+
+  document.getElementById('liChartWrap').style.height = Math.max(220, bdms.length * 34 + 50) + 'px';
+  const ctx1 = document.getElementById('chartLinkedin').getContext('2d');
+  if (chartLinkedin) chartLinkedin.destroy();
+  chartLinkedin = new Chart(ctx1, {
+    type: 'bar',
+    data: {
+      labels: bdms,
+      datasets: [
+        { label: 'Reachouts', data: reachoutVals, backgroundColor: (c) => barGradient(c, '#8FB8E8', '#3355DD'), borderRadius: 5, maxBarThickness: 18, datalabels: datalabelConfig(false, '#3355DD', true) },
+        { label: 'Won', data: wonVals, backgroundColor: (c) => barGradient(c, '#A8E6C3', '#1E824C'), borderRadius: 5, maxBarThickness: 18, datalabels: datalabelConfig(false, '#1E824C', true) }
+      ]
+    },
+    options: chartOptions(true, 'count')
+  });
+
+  // ---- Table: full funnel per BDM ----
+  const stageLabel = { 'connection established': 'Connection Established', 'positive replies': 'Positive Replies', 'meetings scheduled': 'Meetings Scheduled', 'lead generated': 'Lead Generated', 'proposal sent': 'Proposal Sent', 'won': 'Won' };
+  const stageKeys = LI_FUNNEL_ORDER.slice(1); // skip 'reachout', shown as its own column already
+
+  lastLinkedinTableRows = bdms.map(n => {
+    const d = byBdm[n];
+    const row = { BDM: n, Reachout: d.reachout };
+    stageKeys.forEach(k => { row[stageLabel[k]] = d.funnel[LI_FUNNEL_ORDER.indexOf(k)]; });
+    row['Lost'] = d.lost;
+    return row;
+  });
+
+  let html = `<table class="data-table"><thead><tr><th>BDM</th><th>Reachout</th>`;
+  stageKeys.forEach(k => { html += `<th>${stageLabel[k]}</th>`; });
+  html += `<th>Lost</th></tr></thead><tbody>`;
+  bdms.forEach(n => {
+    const d = byBdm[n];
+    html += `<tr><td>${n}</td><td>${d.reachout}</td>`;
+    stageKeys.forEach(k => { html += `<td>${d.funnel[LI_FUNNEL_ORDER.indexOf(k)]}</td>`; });
+    html += `<td>${d.lost}</td></tr>`;
+  });
+  const totalReachout = bdms.reduce((s,n) => s + byBdm[n].reachout, 0);
+  const totalLost = bdms.reduce((s,n) => s + byBdm[n].lost, 0);
+  html += `<tr class="total-row"><td>Total</td><td>${totalReachout}</td>`;
+  stageKeys.forEach(k => { html += `<td>${sumStage(LI_FUNNEL_ORDER.indexOf(k))}</td>`; });
+  html += `<td>${totalLost}</td></tr>`;
+  html += `</tbody></table>`;
+  document.getElementById('liTableWrap').innerHTML = html;
+
+  // ---- Chart: Top industries ----
+  const industries = Object.keys(byIndustry).sort((a,b) => byIndustry[b]-byIndustry[a]).slice(0, 12);
+  const industryVals = industries.map(i => byIndustry[i]);
+  lastLinkedinIndustryRows = industries.map((n,i) => ({ Industry: n, Reachouts: industryVals[i] }));
+
+  document.getElementById('liIndustryChartWrap').style.height = Math.max(220, industries.length * 30 + 50) + 'px';
+  const ctx2 = document.getElementById('chartLinkedinIndustry').getContext('2d');
+  if (chartLinkedinIndustry) chartLinkedinIndustry.destroy();
+  chartLinkedinIndustry = new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels: industries,
+      datasets: [{ label: 'Reachouts', data: industryVals, backgroundColor: (c) => barGradient(c, '#8FB8E8', '#3355DD'), borderRadius: 5, maxBarThickness: 16, datalabels: datalabelConfig(false, '#3355DD', true) }]
+    },
+    options: chartOptions(true, 'count')
+  });
+}
+
+// ---------- Chart helpers ----------
+function barGradient(context, colorStart, colorEnd){
+  const { chart } = context;
+  const { ctx, chartArea } = chart;
+  if (!chartArea) return colorStart;
+  const gradient = ctx.createLinearGradient(chartArea.left, 0, chartArea.right, 0);
+  gradient.addColorStop(0, colorStart);
+  gradient.addColorStop(1, colorEnd);
+  return gradient;
+}
+
+const avgLinePlugin = {
+  id: 'avgLine',
+  afterDraw(chart, args, opts){
+    if (!opts || opts.value === undefined) return;
+    const { ctx, chartArea, scales } = chart;
+    const xPix = scales.x.getPixelForValue(opts.value);
+    ctx.save();
+    ctx.strokeStyle = opts.color || '#6B7280';
+    ctx.setLineDash([4,4]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(xPix, chartArea.top);
+    ctx.lineTo(xPix, chartArea.bottom + 16);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = opts.color || '#6B7280';
+    ctx.font = '11px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`AVG ${opts.value.toFixed(0)}%`, xPix, chartArea.bottom + 30);
+    ctx.restore();
+  }
+};
+Chart.register(avgLinePlugin);
+
+function chartOptions(horizontal, axisType, extraBottomPadding){
+  const gridColor = '#EEF0F3';
+  const textColor = '#6B7280';
+  const isPercent = axisType === 'percent';
+  const isCount = axisType === 'count';
+  const tickCb = isPercent ? (v => v + "%") : isCount ? (v => v.toLocaleString('en-US')) : (v => fmtCurrencyShort(v));
+
+  const categoryAxis = {
+    ticks: { color: '#14171F', font: { family: 'Inter', size: 12, weight: '500' } },
+    grid: { display: false },
+    border: { display: false }
+  };
+  const valueAxis = {
+    ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 11 }, callback: tickCb },
+    grid: { color: gridColor },
+    border: { display: false }
+  };
+
+  return {
+    indexAxis: horizontal ? 'y' : 'x',
+    responsive: true,
+    maintainAspectRatio: false,
+    layout: extraBottomPadding ? { padding: { bottom: extraBottomPadding } } : {},
+    interaction: { mode: 'nearest', axis: 'y', intersect: true },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#14171F',
+        borderColor: '#E3E6EB',
+        borderWidth: 0,
+        titleColor: '#fff',
+        bodyColor: '#fff',
+        padding: 10,
+        cornerRadius: 6,
+        callbacks: {
+          title: (items) => { const l = items[0].label; return Array.isArray(l) ? l.join(' ') : l; },
+          label: (c) => c.dataset.label + ": " + (isPercent ? c.raw.toFixed(1) + "%" : isCount ? c.raw.toLocaleString('en-US') : fmtCurrencyFull(c.raw))
+        }
+      }
+    },
+    scales: horizontal ? { x: valueAxis, y: categoryAxis } : { x: categoryAxis, y: valueAxis }
+  };
+}
+
+function datalabelConfig(isPercent, color, isCount){
+  return {
+    display: true,
+    anchor: 'end',
+    align: 'end',
+    color: color || '#14171F',
+    font: { family: 'JetBrains Mono', size: 10, weight: '500' },
+    formatter: (v) => isPercent ? v.toFixed(0) + '%' : isCount ? v.toLocaleString('en-US') : fmtCurrencyShort(v)
+  };
+}
+
+// ---------- Bookings vs Pipeline + Receipts ----------
+function renderBookingsPipelineAndReceipts(bookingRows, pipelineRows){
+  const bookingBySales = {};
+  let totalBooking = 0, totalReceipt = 0;
+  const receiptByOwner = {};
+
+  bookingRows.forEach(row => {
+    const sp = (row["Sales Person"] || "").trim();
+    const booking = parseNum(row["Booking"]);
+    const receipt = parseNum(row["Receipt Amount"]);
+    const owner = canonicalDeliveryHead(row["Project Owner"]);
+
+    if (sp) bookingBySales[sp] = (bookingBySales[sp] || 0) + booking;
+    totalBooking += booking;
+    totalReceipt += receipt;
+    if (owner) receiptByOwner[owner] = (receiptByOwner[owner] || 0) + receipt;
+  });
+  lastTotalReceipt = totalReceipt;
+  lastReceiptByOwner = receiptByOwner;
+
+  const pipelineByOwner = {};
+  let totalPipeline = 0, pipelineCount = 0;
+  pipelineRows.forEach(row => {
+    const owner = (row["LeadOwner"] || "").trim();
+    const val = parseNum(row["OrderValue"]);
+    if (owner) pipelineByOwner[owner] = (pipelineByOwner[owner] || 0) + val;
+    totalPipeline += val;
+    pipelineCount++;
+  });
+  const pipelineByNorm = {};
+  Object.entries(pipelineByOwner).forEach(([owner, val]) => {
+    pipelineByNorm[normName(owner)] = (pipelineByNorm[normName(owner)] || 0) + val;
+  });
+
+  const salesRoster = getSalesRoster()
+    .sort((a,b) => (bookingBySales[b]||0) - (bookingBySales[a]||0));
+  const bookingVals = salesRoster.map(n => bookingBySales[n] || 0);
+  const pipelineVals = salesRoster.map(n => pipelineByNorm[normName(n)] || 0);
+  lastSalesChartRows = salesRoster.map((n,i) => ({ SalesPerson: n, Booking: bookingVals[i], Pipeline: pipelineVals[i] }));
+
+  document.getElementById('kpiBookings').textContent = fmtCurrencyShort(totalBooking);
+  document.getElementById('kpiBookings').title = fmtCurrencyFull(totalBooking);
+  document.getElementById('kpiPipeline').textContent = fmtCurrencyShort(totalPipeline);
+  document.getElementById('kpiPipeline').title = fmtCurrencyFull(totalPipeline);
+  document.getElementById('kpiPipelineCount').textContent = pipelineCount;
+  const localReceiptsEl = document.getElementById('kpiTotalReceiptsLocal');
+  if (localReceiptsEl) localReceiptsEl.textContent = fmtCurrencyShort(totalReceipt);
+
+  const rowH = 34;
+  document.getElementById('salesChartWrap').style.height = Math.max(240, salesRoster.length * rowH + 50) + 'px';
+  const ctx1 = document.getElementById('chartSales').getContext('2d');
+  if (chartSales) chartSales.destroy();
+  chartSales = new Chart(ctx1, {
+    type: 'bar',
+    data: {
+      labels: salesRoster,
+      datasets: [
+        { label: 'Booking (Achieved)', data: bookingVals, backgroundColor: (c) => barGradient(c, '#A8E6C3', '#1E824C'), borderRadius: 5, maxBarThickness: 18, datalabels: datalabelConfig(false, '#1E824C') },
+        { label: 'Pipeline (Projection)', data: pipelineVals, backgroundColor: (c) => barGradient(c, '#F5B7B1', '#C0392B'), borderRadius: 5, maxBarThickness: 18, datalabels: datalabelConfig(false, '#C0392B') }
+      ]
+    },
+    options: chartOptions(true, 'money')
+  });
+
+  const deliveryRoster = CANONICAL_DELIVERY_HEADS
+    .slice()
+    .sort((a,b) => (receiptByOwner[b]||0) - (receiptByOwner[a]||0));
+  lastReceiptsChartRows = deliveryRoster.map(n => ({ DeliveryHead: n, Department: departmentStringFor(n), ReceiptCollected: receiptByOwner[n] || 0 }));
+
+  document.getElementById('receiptsChartWrap').style.height = Math.max(220, deliveryRoster.length * rowH + 50) + 'px';
+  const ctx2 = document.getElementById('chartReceipts').getContext('2d');
+  if (chartReceipts) chartReceipts.destroy();
+  chartReceipts = new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels: deliveryRoster.map(deliveryHeadTickLabel),
+      datasets: [{ label: 'Receipt collected', data: deliveryRoster.map(n => receiptByOwner[n] || 0), backgroundColor: (c) => barGradient(c, '#8FB8E8', '#3355DD'), borderRadius: 5, maxBarThickness: 18, datalabels: datalabelConfig(false, '#3355DD') }]
+    },
+    options: chartOptions(true, 'money')
+  });
+
+  renderReceiptEwmsSummary();
+}
+
+// ---------- Kick-off % chart ----------
+function renderKickoffChart(bookingRows){
+  const salesRoster = getSalesRoster();
+  const freshBooking = {}, kickoffReceipt = {};
+  salesRoster.forEach(n => { freshBooking[n] = 0; kickoffReceipt[n] = 0; });
+
+  bookingRows.forEach(row => {
+    const sp = (row["Sales Person"] || "").trim();
+    if (!sp) return;
+    const category = (row["Sales Category"] || "").toLowerCase().trim();
+    const booking = parseNum(row["Booking"]);
+    const receipt = parseNum(row["Receipt Amount"]);
+    if (category.includes('milestone')) return;
+    if (category === 'fresh' && booking) {
+      freshBooking[sp] = (freshBooking[sp] || 0) + booking;
+      kickoffReceipt[sp] = (kickoffReceipt[sp] || 0) + receipt;
+    }
+  });
+
+  const pct = salesRoster.map(n => freshBooking[n] > 0 ? Math.min(100, (kickoffReceipt[n] / freshBooking[n]) * 100) : 0);
+  const sortedIdx = salesRoster.map((n,i) => i).sort((a,b) => pct[b]-pct[a]);
+  const sortedRoster = sortedIdx.map(i => salesRoster[i]);
+  const sortedPct = sortedIdx.map(i => pct[i]);
+  lastKickoffRows = sortedRoster.map((n,i) => ({ SalesPerson: n, FreshBooking: freshBooking[n]||0, KickoffReceived: kickoffReceipt[n]||0, KickoffPct: sortedPct[i].toFixed(1) + '%' }));
+  lastFreshBookingBySales = freshBooking;
+  lastKickoffReceiptBySales = kickoffReceipt;
+
+  const totalFresh = Object.values(freshBooking).reduce((a,b)=>a+b,0);
+  const totalKickoff = Object.values(kickoffReceipt).reduce((a,b)=>a+b,0);
+  const avgPct = totalFresh > 0 ? (totalKickoff/totalFresh)*100 : 0;
+
+  document.getElementById('kickoffChartWrap').style.height = Math.max(220, sortedRoster.length * 34 + 70) + 'px';
+  const ctx = document.getElementById('chartKickoff').getContext('2d');
+  if (chartKickoff) chartKickoff.destroy();
+  const opts = chartOptions(true, 'percent', 30);
+  opts.plugins.avgLine = { value: avgPct, color: '#6B7280' };
+  chartKickoff = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: sortedRoster,
+      datasets: [{ label: 'Kick-off rate', data: sortedPct, backgroundColor: (c) => barGradient(c, '#8FB8E8', '#3355DD'), borderRadius: 5, maxBarThickness: 18, datalabels: datalabelConfig(true, '#3355DD') }]
+    },
+    options: opts
+  });
+}
+
+// ---------- Sales performance table ----------
+function renderSalesPerformanceTable(bookingRows){
+  const salesRoster = getSalesRoster();
+  const data = {};
+  salesRoster.forEach(n => { data[n] = { fresh: 0, crossell: 0, upsell: 0 }; });
+
+  bookingRows.forEach(row => {
+    const sp = (row["Sales Person"] || "").trim();
+    if (!sp || !data[sp]) return;
+    const category = (row["Sales Category"] || "").toLowerCase().trim();
+    const booking = parseNum(row["Booking"]);
+    if (category.includes('milestone')) return;
+    if (category === 'fresh') data[sp].fresh += booking;
+    else if (category === 'crossell') data[sp].crossell += booking;
+    else if (category === 'upsell') data[sp].upsell += booking;
+  });
+
+  const rows = salesRoster
+    .map(n => {
+      const fresh = data[n].fresh;
+      const kickoffValue = lastKickoffReceiptBySales[n] || 0;
+      const kickoffPct = fresh > 0 ? Math.min(100, (kickoffValue / fresh) * 100) : 0;
+      return { name: n, ...data[n], total: data[n].fresh + data[n].crossell + data[n].upsell, kickoffValue, kickoffPct };
+    })
+    .sort((a,b) => b.total - a.total);
+  lastSalesPerfRows = rows.map(r => ({ SalesPerson: r.name, Fresh: r.fresh, Crossell: r.crossell, Upsell: r.upsell, Total: r.total, KickoffValue: r.kickoffValue, KickoffPct: r.kickoffPct.toFixed(1) + '%' }));
+
+  const totals = rows.reduce((acc, r) => ({
+    fresh: acc.fresh + r.fresh, crossell: acc.crossell + r.crossell, upsell: acc.upsell + r.upsell, total: acc.total + r.total, kickoffValue: acc.kickoffValue + r.kickoffValue
+  }), { fresh:0, crossell:0, upsell:0, total:0, kickoffValue:0 });
+  const totalKickoffPct = totals.fresh > 0 ? (totals.kickoffValue/totals.fresh*100) : 0;
+
+  let html = `<table class="data-table"><thead><tr>
+    <th>Sales Person</th><th>Fresh</th><th>Crossell</th><th>Upsell</th><th>Total Booking</th><th>Kick-off Value</th><th>Kick-off %</th>
+  </tr></thead><tbody>`;
+  rows.forEach(r => {
+    html += `<tr><td>${r.name}</td><td>${fmtCurrencyFull(r.fresh)}</td><td>${fmtCurrencyFull(r.crossell)}</td><td>${fmtCurrencyFull(r.upsell)}</td><td>${fmtCurrencyFull(r.total)}</td><td>${fmtCurrencyFull(r.kickoffValue)}</td><td>${r.kickoffPct.toFixed(0)}%</td></tr>`;
+  });
+  html += `<tr class="total-row"><td>Total</td><td>${fmtCurrencyFull(totals.fresh)}</td><td>${fmtCurrencyFull(totals.crossell)}</td><td>${fmtCurrencyFull(totals.upsell)}</td><td>${fmtCurrencyFull(totals.total)}</td><td>${fmtCurrencyFull(totals.kickoffValue)}</td><td>${totalKickoffPct.toFixed(0)}%</td></tr>`;
+  html += `</tbody></table>`;
+  document.getElementById('salesPerfTableWrap').innerHTML = html;
+}
+
+// ---------- EWMS ----------
+function renderEwms(rows){
+  const card = document.getElementById('ewmsErrorCard');
+  const wrap = document.getElementById('ewmsChartWrap').closest('.chart-scroll');
+  card.style.display = 'none';
+  wrap.style.display = 'block';
+
+  const quarter = rows[0] && rows[0]["Quarter"] ? rows[0]["Quarter"] : '';
+  const year = rows[0] && rows[0]["Year"] ? rows[0]["Year"] : '';
+  const syncedAt = rows[0] && rows[0]["SyncedAt"] ? new Date(rows[0]["SyncedAt"]) : null;
+  const label = `${quarter} ${year}`.trim() + (syncedAt ? ` · synced ${syncedAt.toLocaleDateString()} ${syncedAt.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}` : '');
+  document.getElementById('ewmsQuarterLabel').textContent = label ? `· ${label}` : '';
+
+  const byHead = {};
+  rows.forEach(r => {
+    const head = canonicalDeliveryHead(r["DivisionHead"]) || 'Unassigned';
+    if (!byHead[head]) byHead[head] = { received: 0, pending: 0 };
+    byHead[head].received += parseNum(r["Received"]);
+    byHead[head].pending += parseNum(r["PendingPayment"]);
+  });
+  lastEwmsByHead = byHead;
+  lastTotalProjection = Object.values(byHead).reduce((s,h) => s + h.received + h.pending, 0);
+  const localProjEl = document.getElementById('kpiTotalProjectionLocal');
+  if (localProjEl) localProjEl.textContent = fmtCurrencyShort(lastTotalProjection);
+
+  const deliveryRoster = CANONICAL_DELIVERY_HEADS
+    .slice()
+    .sort((a,b) => ((byHead[b]?.received||0)+(byHead[b]?.pending||0)) - ((byHead[a]?.received||0)+(byHead[a]?.pending||0)));
+  const receivedVals = deliveryRoster.map(h => byHead[h]?.received || 0);
+  const pendingVals = deliveryRoster.map(h => byHead[h]?.pending || 0);
+  lastEwmsChartRows = deliveryRoster.map((n,i) => ({ DeliveryHead: n, Department: departmentStringFor(n), Received: receivedVals[i], Pending: pendingVals[i], TotalProjection: receivedVals[i]+pendingVals[i] }));
+
+  document.getElementById('ewmsChartWrap').style.height = Math.max(220, deliveryRoster.length * 34 + 50) + 'px';
+  const ctx = document.getElementById('chartEwms').getContext('2d');
+  if (chartEwms) chartEwms.destroy();
+  const opts = chartOptions(true, 'money');
+  chartEwms = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: deliveryRoster.map(deliveryHeadTickLabel),
+      datasets: [
+        {
+          label: 'Received', data: receivedVals, backgroundColor: (c) => barGradient(c, '#A8E6C3', '#1E824C'), borderRadius: 5, maxBarThickness: 18, stack: 's',
+          datalabels: {
+            display: true,
+            anchor: (ctx) => receivedVals[ctx.dataIndex] === 0 ? 'end' : 'center',
+            align: (ctx) => receivedVals[ctx.dataIndex] === 0 ? 'end' : 'center',
+            color: (ctx) => receivedVals[ctx.dataIndex] === 0 ? '#9CA3AF' : '#fff',
+            font: { family: 'JetBrains Mono', size: 9 },
+            formatter: (v) => fmtCurrencyShort(v)
+          }
+        },
+        {
+          label: 'Pending', data: pendingVals, backgroundColor: (c) => barGradient(c, '#F5B7B1', '#C0392B'), borderRadius: 5, maxBarThickness: 18, stack: 's',
+          datalabels: {
+            display: (ctx) => !(pendingVals[ctx.dataIndex] === 0 && receivedVals[ctx.dataIndex] === 0),
+            anchor: (ctx) => pendingVals[ctx.dataIndex] === 0 ? 'end' : 'center',
+            align: (ctx) => pendingVals[ctx.dataIndex] === 0 ? 'end' : 'center',
+            color: (ctx) => pendingVals[ctx.dataIndex] === 0 ? '#9CA3AF' : '#fff',
+            font: { family: 'JetBrains Mono', size: 9 },
+            formatter: (v) => fmtCurrencyShort(v)
+          }
+        }
+      ]
+    },
+    options: { ...opts, scales: { ...opts.scales, x: { ...opts.scales.x, stacked: true }, y: { ...opts.scales.y, stacked: true } } }
+  });
+
+  renderReceiptEwmsSummary();
+}
+
+// ---------- Combined Receipts + EWMS summary table ----------
+function renderReceiptEwmsSummary(){
+  const wrap = document.getElementById('summaryTableWrap');
+  if (!wrap) return;
+
+  const rows = CANONICAL_DELIVERY_HEADS.map(name => {
+    const receiptsCollected = lastReceiptByOwner[name] || 0;
+    const ewms = lastEwmsByHead[name] || { received: 0, pending: 0 };
+    return {
+      name,
+      dept: departmentStringFor(name),
+      receiptsCollected,
+      ewmsReceived: ewms.received,
+      ewmsPending: ewms.pending,
+      totalProjection: ewms.received + ewms.pending
+    };
+  }).sort((a,b) => b.totalProjection - a.totalProjection || b.receiptsCollected - a.receiptsCollected);
+
+  lastCombinedSummaryRows = rows.map(r => ({
+    DeliveryHead: r.name, Department: r.dept,
+    ReceiptsCollected: r.receiptsCollected, EWMS_Received: r.ewmsReceived, EWMS_Pending: r.ewmsPending, Total_Projection: r.totalProjection
+  }));
+
+  let html = `<table class="data-table"><thead><tr>
+    <th>Delivery Head</th><th>Receipts Collected</th><th>EWMS Received</th><th>EWMS Pending</th><th>Total Projection</th>
+  </tr></thead><tbody>`;
+  rows.forEach(r => {
+    html += `<tr><td>${r.name}<br><span style="font-size:11px; color:var(--muted); font-weight:400;">(${r.dept})</span></td>`
+      + `<td>${fmtCurrencyFull(r.receiptsCollected)}</td><td>${fmtCurrencyFull(r.ewmsReceived)}</td><td>${fmtCurrencyFull(r.ewmsPending)}</td><td><b>${fmtCurrencyFull(r.totalProjection)}</b></td></tr>`;
+  });
+  html += `<tr class="total-row"><td>Total</td><td>${fmtCurrencyFull(lastTotalReceipt)}</td><td>${fmtCurrencyFull(Object.values(lastEwmsByHead).reduce((s,h)=>s+h.received,0))}</td><td>${fmtCurrencyFull(Object.values(lastEwmsByHead).reduce((s,h)=>s+h.pending,0))}</td><td>${fmtCurrencyFull(lastTotalProjection)}</td></tr>`;
+  html += `</tbody></table>`;
+  wrap.innerHTML = html;
+}
+
+// ---------- Pipeline detail section ----------
+function renderPipelineSection(pipelineRows){
+  const now = new Date();
+  const withAge = pipelineRows.map(r => {
+    const created = r["CreatedOn"] ? new Date(r["CreatedOn"]) : null;
+    const ageDays = created ? Math.floor((now - created) / 86400000) : null;
+    // No CreatedOn date logged is NOT the same as verified-recent — don't default to "Fresh".
+    let status = 'unknown';
+    if (ageDays !== null) {
+      if (ageDays > 180) status = 'stale';
+      else if (ageDays > 90) status = 'aging';
+      else status = 'fresh';
+    }
+    return {
+      owner: (r["LeadOwner"] || "Unassigned").trim() || "Unassigned",
+      name: `${r["FirstName"]||""} ${r["LastName"]||""}`.trim() || "(no name)",
+      value: parseNum(r["OrderValue"]),
+      ageDays, status
+    };
+  });
+  lastPipelineRows = withAge.map(r => ({ Owner: r.owner, Lead: r.name, Value: r.value, AgeDays: r.ageDays, Status: r.status }));
+
+  const logged = withAge.filter(r => r.value > 0);
+  const noValue = withAge.filter(r => r.value <= 0);
+  const totalLogged = logged.reduce((s,r) => s + r.value, 0);
+  const staleOrOld = withAge.filter(r => r.ageDays !== null && r.ageDays > 180);
+  const agingValue = staleOrOld.reduce((s,r) => s + r.value, 0);
+  const agingPctOfLogged = totalLogged > 0 ? (agingValue/totalLogged*100).toFixed(0) : 0;
+
+  document.getElementById('pipelineKpiRow').innerHTML = `
+    <div class="kpi" style="--accent:var(--teal)">
+      <div class="kpi-label">Pipeline Value Logged</div>
+      <div class="kpi-value">${fmtCurrencyShort(totalLogged)}</div>
+      <div class="kpi-sub">${logged.length} of ${withAge.length} leads at "Proposal Shared" have a value — treat as a floor, not the full pipeline</div>
+    </div>
+    <div class="kpi" style="--accent:var(--amber)">
+      <div class="kpi-label">No Value Logged</div>
+      <div class="kpi-value">${noValue.length} leads</div>
+      <div class="kpi-sub">${withAge.length ? (noValue.length/withAge.length*100).toFixed(0) : 0}% of the stage — not necessarily stale, just unquoted</div>
+    </div>
+    <div class="kpi" style="--accent:var(--red)">
+      <div class="kpi-label">Aging Concentration</div>
+      <div class="kpi-value">${fmtCurrencyShort(agingValue)}</div>
+      <div class="kpi-sub">${staleOrOld.length} deals over 180 days old — ${agingPctOfLogged}% of logged total, worth verifying these are still live</div>
+    </div>
+  `;
+
+  const byOwner = {};
+  withAge.forEach(r => { (byOwner[r.owner] = byOwner[r.owner] || []).push(r); });
+  const owners = Object.keys(byOwner).sort((a,b) => {
+    const totalA = byOwner[a].reduce((s,r)=>s+r.value,0);
+    const totalB = byOwner[b].reduce((s,r)=>s+r.value,0);
+    return totalB - totalA;
+  });
+
+  const statusPill = (s) => {
+    if (s === 'stale') return '<span class="status-pill status-stale">Stale</span>';
+    if (s === 'aging') return '<span class="status-pill status-aging">Aging</span>';
+    if (s === 'unknown') return '<span class="status-pill status-unknown">No date</span>';
+    return '<span class="status-pill status-fresh">Fresh</span>';
+  };
+
+  let html = `<table class="data-table"><thead><tr><th>Lead</th><th>Value</th><th>Age</th><th>Status</th></tr></thead><tbody>`;
+  owners.forEach(owner => {
+    html += `<tr class="owner-row"><td colspan="4">${owner}</td></tr>`;
+    let ownerTotal = 0;
+    byOwner[owner].sort((a,b) => b.value - a.value).forEach(r => {
+      ownerTotal += r.value;
+      html += `<tr><td style="padding-left:20px;">${r.name}</td><td>${fmtCurrencyShort(r.value)}</td><td>${r.ageDays !== null ? r.ageDays + 'd' : '—'}</td><td>${statusPill(r.status)}</td></tr>`;
+    });
+    html += `<tr><td style="padding-left:20px;"><i>${byOwner[owner].length} leads — owner total</i></td><td><b>${fmtCurrencyShort(ownerTotal)}</b></td><td></td><td></td></tr>`;
+  });
+  html += `</tbody></table>`;
+  document.getElementById('pipelineTableWrap').innerHTML = html;
+}
+
+let chartPortfolio;
+let lastPortfolioRows = [];
+// Same underlying Pipeline data as the Sales tab's "Open Pipeline" section, presented as
+// a health-status pie + flat client list instead of grouped-by-owner — matches the
+// "Customer Portfolio" view in the reference design.
+function renderPortfolioView(pipelineRows){
+  const wrap = document.getElementById('portfolioTableWrap');
+  if (!wrap) return;
+  const now = new Date();
+  const rows = pipelineRows.map(r => {
+    const created = r["CreatedOn"] ? new Date(r["CreatedOn"]) : null;
+    const ageDays = created ? Math.floor((now - created) / 86400000) : null;
+    let status = 'unknown';
+    if (ageDays !== null) {
+      if (ageDays > 180) status = 'stale';
+      else if (ageDays > 90) status = 'aging';
+      else status = 'fresh';
+    }
+    return {
+      client: `${r["FirstName"]||""} ${r["LastName"]||""}`.trim() || "(no name)",
+      owner: (r["LeadOwner"] || "Unassigned").trim() || "Unassigned",
+      value: parseNum(r["OrderValue"]),
+      status
+    };
+  }).sort((a,b) => b.value - a.value);
+
+  lastPortfolioRows = rows.map(r => ({ Client: r.client, Owner: r.owner, Value: r.value, Status: r.status }));
+
+  const sumBy = (s) => rows.filter(r => r.status === s).reduce((a,r) => a + r.value, 0);
+  const freshVal = sumBy('fresh'), agingVal = sumBy('aging'), staleVal = sumBy('stale'), unknownVal = sumBy('unknown');
+  const totalVal = freshVal + agingVal + staleVal + unknownVal;
+
+  const chartWrapEl = document.getElementById('portfolioChartWrap');
+  if (chartWrapEl) {
+    const ctx = document.getElementById('chartPortfolio').getContext('2d');
+    if (chartPortfolio) chartPortfolio.destroy();
+    const labels = ['Fresh (≤90d)', 'Aging (91-180d)', 'Stale (>180d)'];
+    const data = [freshVal, agingVal, staleVal];
+    const colors = ['#16a34a', '#f59e0b', '#ef4444'];
+    if (unknownVal > 0) { labels.push('No date logged'); data.push(unknownVal); colors.push('#cbd5e1'); }
+    chartPortfolio = new Chart(ctx, {
+      type: 'pie',
+      data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
+      options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => c.label + ': ' + fmtCurrencyFull(c.parsed) } } }, maintainAspectRatio: false }
+    });
+  }
+
+  const noteEl = document.getElementById('portfolioNote');
+  if (noteEl) noteEl.textContent = `${rows.length} open leads at "Proposal Shared" stage, ${fmtCurrencyShort(totalVal)} logged value, grouped by age/health.`;
+
+  const statusPill = (s) => {
+    if (s === 'stale') return '<span class="status-pill status-stale">Stale</span>';
+    if (s === 'aging') return '<span class="status-pill status-aging">Aging</span>';
+    if (s === 'unknown') return '<span class="status-pill status-unknown">No date</span>';
+    return '<span class="status-pill status-fresh">Fresh</span>';
+  };
+  let html = `<table class="data-table"><thead><tr><th>Client</th><th>Owner</th><th>Value</th><th>Status</th></tr></thead><tbody>`;
+  rows.forEach(r => {
+    html += `<tr><td>${r.client}</td><td>${r.owner}</td><td>${fmtCurrencyShort(r.value)}</td><td>${statusPill(r.status)}</td></tr>`;
+  });
+  html += `</tbody></table>`;
+  wrap.innerHTML = html;
+}
+
+
+
+</script>
+</body>
+</html>

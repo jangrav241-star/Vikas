@@ -1,0 +1,9 @@
+EmployeeCode,Name,Department,Designation,TeamLead
+DEMO-S01,Priya Nair,Sales - Priya Nair,Vice President - Sales,
+DEMO-S02,Rohan Mehta,Sales - Priya Nair,Business Development Manager,Priya Nair
+DEMO-S03,Ayesha Khan,Sales - Priya Nair,Business Development Manager,Priya Nair
+DEMO-S04,Owen Castillo,Sales - Owen Castillo,Vice President - Sales,
+DEMO-S05,Liam Carter,Sales - Owen Castillo,Business Development Manager,Owen Castillo
+DEMO-S06,Sofia Rossi,Sales - Owen Castillo,Business Development Manager,Owen Castillo
+DEMO-S07,Imran Siddiqui,Sales - Imran Siddiqui,Vice President - Sales,
+DEMO-S08,Noah Becker,Sales - Imran Siddiqui,Business Development Manager,Imran Siddiqui

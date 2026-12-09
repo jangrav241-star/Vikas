@@ -1,0 +1,24 @@
+[Unit]
+Description=antier Insights dashboard server
+After=network.target
+
+[Service]
+# CHANGE ME: the actual path where you extracted/cloned this project on the server
+WorkingDirectory=/opt/antier-insights-server
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5
+
+# CHANGE ME: the Linux user this should run as (don't run as root)
+User=antier
+Group=antier
+
+# Loads GOOGLE_CLIENT_ID, SESSION_SECRET, etc. from .env in WorkingDirectory
+EnvironmentFile=/opt/antier-insights-server/.env
+
+# Basic hardening — safe defaults for a small internal Node app
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
